@@ -2,7 +2,7 @@
   "expo": {
     "name": "KERRI Member",
     "slug": "kerri-member",
-    "version": "1.5",
+    "version": "1.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.kerri.memberapp",
-      "buildNumber": "40",
+      "buildNumber": "41",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.kerri.memberapp",
-      "versionCode": 13
+      "versionCode": 14
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,7 +43,7 @@
     },
     "owner": "skeun-2",
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/7341ba53-a81c-4e21-b4b3-a25cad0c9dd4"
