@@ -33,6 +33,9 @@ export default function RootLayout() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
+    }).catch((e) => {
+      console.error('[AUTH] getSession 실패:', e);
+      setLoading(false);
     });
   }, []);
 
