@@ -7,7 +7,7 @@ export const unstable_settings = {
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { Session } from '@supabase/supabase-js';
 import { supabase, getMyMemberRow } from '../lib/supabase';
-import { StyleSheet } from 'react-native';
+import { AppState, AppStateStatus, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { registerMemberPushToken } from '../lib/notifications';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -88,6 +88,17 @@ export default function RootLayout() {
 useEffect(() => {
     if (!session) return;
     registerMemberPushToken().catch(e => console.error('[PUSH] 등록 실패:', e));
+  }, [session]);
+
+  // 앱이 포그라운드로 복귀할 때 토큰 재등록 (다른 기기 로그아웃으로 토큰이 지워진 경우 복구)
+  useEffect(() => {
+    const handleAppState = (nextState: AppStateStatus) => {
+      if (nextState === 'active' && session) {
+        registerMemberPushToken().catch(e => console.error('[PUSH] 포그라운드 재등록 실패:', e));
+      }
+    };
+    const sub = AppState.addEventListener('change', handleAppState);
+    return () => sub.remove();
   }, [session]);
 
   // 푸시 알림 탭 → 화면 이동 (앱이 백그라운드/종료 상태에서 열릴 때)

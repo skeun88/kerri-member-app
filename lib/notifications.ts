@@ -44,19 +44,26 @@ export async function registerMemberPushToken() {
   const member = await getMyMemberRow();
   if (!member) return;
 
-  // 같은 토큰이 다른 회원에 등록된 경우 먼저 제거 (기기 공유 / 계정 전환 대응)
-  await supabase
-    .from('member_push_tokens')
-    .delete()
-    .eq('push_token', token)
-    .neq('member_id', member.id);
+  // SECURITY DEFINER RPC로 토큰 claim:
+  // 1) 같은 토큰을 가진 다른 member row 삭제 (RLS 우회 없이 서버에서 처리)
+  // 2) 현재 member에 토큰 upsert (member_id unique 충돌 시 갱신)
+  const { error: rpcError } = await supabase.rpc('claim_member_push_token', {
+    p_token: token,
+    p_member_id: member.id,
+  });
+  if (rpcError) {
+    console.error('[PUSH] claim_member_push_token 실패:', rpcError);
+    return;
+  }
 
-  await supabase.from('member_push_tokens').upsert({
-    member_id: member.id,
-    push_token: token,
-    platform: Platform.OS as 'ios' | 'android',
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'member_id' });
+  // platform 컬럼은 RPC에 포함되지 않아 별도 갱신
+  const { error: platformError } = await supabase
+    .from('member_push_tokens')
+    .update({ platform: Platform.OS as 'ios' | 'android' })
+    .eq('member_id', member.id);
+  if (platformError) {
+    console.error('[PUSH] platform 갱신 실패:', platformError);
+  }
 }
 
 // 로그아웃 시 호출 — 현재 회원의 push token 삭제
