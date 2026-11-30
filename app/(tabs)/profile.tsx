@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { supabase } from '../../lib/supabase';
+import { clearMemberPushToken } from '../../lib/notifications';
 import { KERRI_KAKAO_CHANNEL_URL, KERRI_KAKAO_CHANNEL_APP_URL } from '../../lib/config';
 import { ProfileSkeleton, FadeInView } from '../../components/Skeleton';
 
@@ -131,7 +132,13 @@ export default function ProfileScreen() {
   async function handleSignOut() {
     Alert.alert('로그아웃', '로그아웃 하시겠습니까?', [
       { text: '취소', style: 'cancel' },
-      { text: '로그아웃', onPress: () => supabase.auth.signOut() },
+      {
+        text: '로그아웃',
+        onPress: async () => {
+          await clearMemberPushToken().catch(() => {});
+          await supabase.auth.signOut();
+        },
+      },
     ]);
   }
 
@@ -148,6 +155,7 @@ export default function ProfileScreen() {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.error || '삭제 실패');
       }
+      await clearMemberPushToken().catch(() => {});
       await supabase.auth.signOut();
     } catch {
       setIsDeleting(false);

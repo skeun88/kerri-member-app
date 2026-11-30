@@ -44,12 +44,29 @@ export async function registerMemberPushToken() {
   const member = await getMyMemberRow();
   if (!member) return;
 
+  // 같은 토큰이 다른 회원에 등록된 경우 먼저 제거 (기기 공유 / 계정 전환 대응)
+  await supabase
+    .from('member_push_tokens')
+    .delete()
+    .eq('push_token', token)
+    .neq('member_id', member.id);
+
   await supabase.from('member_push_tokens').upsert({
     member_id: member.id,
     push_token: token,
     platform: Platform.OS as 'ios' | 'android',
     updated_at: new Date().toISOString(),
   }, { onConflict: 'member_id' });
+}
+
+// 로그아웃 시 호출 — 현재 회원의 push token 삭제
+export async function clearMemberPushToken() {
+  const member = await getMyMemberRow();
+  if (!member) return;
+  await supabase
+    .from('member_push_tokens')
+    .delete()
+    .eq('member_id', member.id);
 }
 
 // PN-14: 회원 → 코치 보강 요청 알림
