@@ -19,8 +19,6 @@ export default function RootLayout() {
   const [loading, setLoading] = useState(true);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [isNavigationReady, setIsNavigationReady] = useState(false);
-  // After router.replace(), track which segment we're waiting to land on
-  const [pendingSegment, setPendingSegment] = useState<string | null>(null);
   const router = useRouter();
   const segments = useSegments() as string[];
   const segmentsRef = useRef(segments);
@@ -49,14 +47,6 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Lift the overlay once the router.replace() has visually landed
-  useEffect(() => {
-    if (pendingSegment !== null && segments[0] === pendingSegment) {
-      setPendingSegment(null);
-      setIsNavigationReady(true);
-    }
-  }, [segments, pendingSegment]);
-
   useEffect(() => {
     if (loading) return;
     if (segments.length === 0) return;
@@ -70,10 +60,9 @@ export default function RootLayout() {
     if (!session) {
       if (!inAuth && !inQrOnboarding) {
         router.replace('/(auth)/login');
-        setPendingSegment('(auth)');
-      } else {
-        setIsNavigationReady(true);
       }
+      // Android bridge에서 segments가 늦게 업데이트될 수 있어 navigation 호출 직후 ready 처리
+      setIsNavigationReady(true);
       return;
     }
 
@@ -84,7 +73,7 @@ export default function RootLayout() {
         checkOnboarding();
       }
     }
-  }, [session, loading, segments]);
+  }, [session, loading, segments, onboardingChecked]);
 useEffect(() => {
     if (!session) return;
     registerMemberPushToken().catch(e => console.error('[PUSH] 등록 실패:', e));
@@ -121,7 +110,11 @@ useEffect(() => {
   async function checkOnboarding() {
     setOnboardingChecked(true);
     try {
-      const member = await getMyMemberRow();
+      // Android 네트워크 지연 대비: getMyMemberRow (getUser + DB 쿼리) 8초 타임아웃
+      const member = await Promise.race([
+        getMyMemberRow(),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 8000)),
+      ]);
       // await 이후엔 최신 segments를 ref에서 읽음 (stale closure 방지)
       const curSeg0 = segmentsRef.current[0] as string | undefined;
       const curSeg1 = segmentsRef.current[1] as string | undefined;
@@ -129,10 +122,8 @@ useEffect(() => {
       if (!member) {
         if (curSeg0 === '(auth)') {
           router.replace('/(tabs)');
-          setPendingSegment('(tabs)');
-        } else {
-          setIsNavigationReady(true);
         }
+        setIsNavigationReady(true);
         return;
       }
 
@@ -141,21 +132,16 @@ useEffect(() => {
 
       if (needsOnboarding && !inOnboarding) {
         router.replace('/(auth)/onboarding');
-        setPendingSegment('(auth)');
       } else if (!needsOnboarding && curSeg0 === '(auth)') {
         router.replace('/(tabs)');
-        setPendingSegment('(tabs)');
-      } else {
-        setIsNavigationReady(true);
       }
+      setIsNavigationReady(true);
     } catch {
       const curSeg0 = segmentsRef.current[0] as string | undefined;
       if (curSeg0 === '(auth)') {
         router.replace('/(tabs)');
-        setPendingSegment('(tabs)');
-      } else {
-        setIsNavigationReady(true);
       }
+      setIsNavigationReady(true);
     }
   }
 
