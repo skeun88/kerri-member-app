@@ -23,6 +23,10 @@ export default function RootLayout() {
   const segments = useSegments() as string[];
   const segmentsRef = useRef(segments);
   useEffect(() => { segmentsRef.current = segments; }, [segments]);
+  const sessionRef = useRef(session);
+  useEffect(() => { sessionRef.current = session; }, [session]);
+  const isNavReadyRef = useRef(false);
+  useEffect(() => { isNavReadyRef.current = isNavigationReady; }, [isNavigationReady]);
 
   const initSession = useCallback(() => {
     setLoading(true);
@@ -106,6 +110,25 @@ useEffect(() => {
     });
     return () => sub.remove();
   }, []);
+
+  // Android bridge 폴백: segments가 [] 에서 업데이트되지 않으면
+  // navigation effect가 영원히 실행되지 않아 로딩 화면 무한 대기 발생
+  // loading 완료 후 2.5초 내 isNavigationReady가 설정되지 않으면 직접 처리
+  useEffect(() => {
+    if (loading) return;
+    const id = setTimeout(() => {
+      if (isNavReadyRef.current) return;
+      if (!sessionRef.current) {
+        try { router.replace('/(auth)/login'); } catch {}
+        setIsNavigationReady(true);
+      } else {
+        checkOnboarding();
+      }
+    }, 2500);
+    return () => clearTimeout(id);
+  // loading 변경 시에만 타이머 재시작, 나머지는 ref로 최신값 접근
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   async function checkOnboarding() {
     setOnboardingChecked(true);
