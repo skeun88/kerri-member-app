@@ -212,7 +212,7 @@ export default function CoachChatScreen() {
         <Text style={s.headerTitle}>코치 메시지</Text>
         <View style={{ width: 40 }} />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior='padding' keyboardVerticalOffset={0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
         {loading ? (
           <View style={s.center}><ActivityIndicator color={Colors.primary} size="large" /></View>
         ) : msgs.length === 0 ? (
