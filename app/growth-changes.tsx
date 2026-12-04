@@ -20,6 +20,7 @@ const DIVIDER = '#E8EBEF';
 type CompStatus = 'improved' | 'same' | 'maintained' | 'needs_work' | 'regressed';
 
 interface LessonComparison {
+  skill?: 'forehand' | 'backhand' | 'serve' | 'volley' | 'footwork' | 'rally' | null;
   point: string;
   status: CompStatus;
   reason?: string;

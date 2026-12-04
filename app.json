@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.kerri.memberapp",
-      "versionCode": 41,
+      "versionCode": 42,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS"
       ]

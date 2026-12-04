@@ -24,8 +24,9 @@ const GRADE_CONFIG = {
 };
 
 export interface LessonComparison {
+  skill?: 'forehand' | 'backhand' | 'serve' | 'volley' | 'footwork' | 'rally' | null;
   point: string;
-  status: 'improved' | 'same' | 'regressed' | 'needs_work';
+  status: 'improved' | 'maintained' | 'same' | 'regressed' | 'needs_work';
   reason?: string;
 }
 
@@ -257,7 +258,7 @@ export function InsightsCard({ reports }: { reports: GrowthReport[] }) {
 interface FlatChangeItem {
   date: string;
   point: string;
-  status: 'improved' | 'same' | 'needs_work' | 'regressed';
+  status: 'improved' | 'maintained' | 'same' | 'needs_work' | 'regressed';
   reason?: string;
 }
 

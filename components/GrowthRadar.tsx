@@ -331,9 +331,10 @@ function computeSheetData(reports: GrowthReport[]): SheetLessonGroup[] {
 // ── SVG helpers ────────────────────────────────────────────────
 function skillAngle(i: number) { return -Math.PI / 2 + i * (Math.PI / 3); }
 
-function getPoint(i: number, score: number) {
+function getPoint(i: number, score: number, axisMin = 0, axisMax = 100) {
   const a = skillAngle(i);
-  const r = (score / 100) * R;
+  const fraction = axisMax > axisMin ? (score - axisMin) / (axisMax - axisMin) : 0;
+  const r = Math.max(0, Math.min(1, fraction)) * R;
   return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
 }
 
@@ -345,13 +346,32 @@ function hexPath(r: number): string {
   return `M${pts.join('L')}Z`;
 }
 
-function closedDataPath(scores: number[]): string {
+function closedDataPath(scores: number[], axisMin = 0, axisMax = 100): string {
   let path = '';
   scores.forEach((score, i) => {
-    const pt = getPoint(i, score);
+    const pt = getPoint(i, score, axisMin, axisMax);
     path += (i === 0 ? 'M' : 'L') + `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
   });
   return path + 'Z';
+}
+
+function computeAxisRange(skillScores: SkillScoreResult[]): { axisMin: number; axisMax: number } {
+  const allValues: number[] = skillScores.flatMap(s => [
+    s.current ?? BASE_SCORE,
+    ...(s.previous !== null ? [s.previous] : []),
+  ]);
+  const lowest = Math.min(...allValues);
+  const highest = Math.max(...allValues);
+  const rawMin = Math.max(0, Math.floor((lowest - 0.5) * 2) / 2);
+  const rawMax = Math.min(100, Math.ceil((highest + 0.5) * 2) / 2);
+  if (rawMax - rawMin < 4) {
+    const mid = (rawMin + rawMax) / 2;
+    return {
+      axisMin: Math.max(0, Math.floor((mid - 2) * 2) / 2),
+      axisMax: Math.min(100, Math.ceil((mid + 2) * 2) / 2),
+    };
+  }
+  return { axisMin: rawMin, axisMax: rawMax };
 }
 
 // ── Radar Chart ────────────────────────────────────────────────
@@ -366,6 +386,9 @@ function HexRadarChart({
   hasPrevious: boolean;
   onSkillPress?: (index: number) => void;
 }) {
+  const { axisMin, axisMax } = computeAxisRange(skillScores);
+  const range = axisMax - axisMin;
+
   const displayCurrent = skillScores.map(s => {
     const target = s.current ?? BASE_SCORE;
     const from = s.previous ?? BASE_SCORE;
@@ -373,16 +396,30 @@ function HexRadarChart({
   });
 
   const displayPrev = skillScores.map(s => s.previous ?? BASE_SCORE);
-  const currentPath = closedDataPath(displayCurrent);
-  const prevPath = hasPrevious ? closedDataPath(displayPrev) : '';
+  const currentPath = closedDataPath(displayCurrent, axisMin, axisMax);
+  const prevPath = hasPrevious ? closedDataPath(displayPrev, axisMin, axisMax) : '';
+
+  const ringEntries = ([1 / 3, 2 / 3, 1] as const).map(f => ({
+    value: axisMin + f * range,
+    r: f * R,
+    isOuter: f === 1,
+  }));
+
+  function fmtRingVal(v: number) {
+    return v % 1 === 0 ? String(Math.round(v)) : v.toFixed(1);
+  }
 
   return (
     <Svg width={SVG_W} height={SVG_H}>
-      {/* Grid rings */}
-      {[20, 40, 60, 80].map(val => (
-        <Path key={val} d={hexPath((val / 100) * R)} fill="none" stroke={GRID_COLOR} strokeWidth={1} />
+      {/* Grid rings at 1/3, 2/3, 3/3 of axis range */}
+      {ringEntries.map(({ value, r, isOuter }, idx) => (
+        <G key={idx}>
+          <Path d={hexPath(r)} fill="none" stroke={GRID_COLOR} strokeWidth={isOuter ? 1.5 : 1} />
+          <SvgText x={CX + 5} y={CY - r + 1} fontSize={8} fill={TEXT_MUTED} textAnchor="start">
+            {fmtRingVal(value)}
+          </SvgText>
+        </G>
       ))}
-      <Path d={hexPath(R)} fill="none" stroke={GRID_COLOR} strokeWidth={1.5} />
 
       {/* Axis lines */}
       {SKILLS.map((_, i) => {
