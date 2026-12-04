@@ -4,7 +4,7 @@ import {
   TouchableOpacity, KeyboardAvoidingView, Platform,
   ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,6 +61,7 @@ function fmtDate(dateStr: string) {
 
 export default function CoachChatScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
@@ -211,7 +212,7 @@ export default function CoachChatScreen() {
         <Text style={s.headerTitle}>코치 메시지</Text>
         <View style={{ width: 40 }} />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior='padding' keyboardVerticalOffset={0}>
         {loading ? (
           <View style={s.center}><ActivityIndicator color={Colors.primary} size="large" /></View>
         ) : msgs.length === 0 ? (
@@ -224,7 +225,7 @@ export default function CoachChatScreen() {
             contentContainerStyle={{ padding: 16, paddingBottom: 8 }}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })} />
         )}
-        <View style={s.bar}>
+        <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           <TextInput style={s.input} value={input} onChangeText={setInput}
             placeholder="메시지 입력..." placeholderTextColor={Colors.placeholder}
             multiline maxLength={500} />
@@ -259,7 +260,7 @@ const s = StyleSheet.create({
   txtMe: { color: '#fff' },
   time: { fontSize: 12, color: Colors.mutedFg, marginTop: 4 },
   timeMe: { color: 'rgba(255,255,255,0.65)' },
-  bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: Colors.border, gap: 8 },
+  bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: '#fff', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderTopColor: Colors.border, gap: 8 },
   input: { flex: 1, fontSize: 15, color: Colors.foreground, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, maxHeight: 100 },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center' },
   sendBtnOff: { backgroundColor: Colors.iconMuted },

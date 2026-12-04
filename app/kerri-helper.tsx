@@ -175,7 +175,7 @@ export default function KerriHelperScreen() {
       {/* ── 본문: KeyboardAvoidingView ───────────────────────── */}
       <KeyboardAvoidingView
         style={s.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior='padding'
         keyboardVerticalOffset={0}
       >
         {/* 메시지 리스트 */}

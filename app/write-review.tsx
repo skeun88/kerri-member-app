@@ -207,7 +207,7 @@ export default function WriteReviewScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior='padding'
         keyboardVerticalOffset={0}
       >
         {/* 헤더 */}
