@@ -877,10 +877,67 @@ export function GrowthBalanceCard({
 
   const hasPrevious = chipItems.length > 0;
 
+  const sinceText = useMemo(() => {
+    if (reports.length === 0) return null;
+    const oldest = reports.reduce((a, b) =>
+      new Date(a.created_at) < new Date(b.created_at) ? a : b
+    );
+    const days = Math.floor((Date.now() - new Date(oldest.created_at).getTime()) / 86400000);
+    if (days <= 0) return '오늘 첫 기록';
+    return `첫 기록부터 ${days}일째`;
+  }, [reports]);
+
+  const goodItem = useMemo(() => {
+    if (reports.length === 0) return null;
+    const latest = reports[0];
+    const improved = latest.lesson_comparison?.find(c => c.status === 'improved');
+    if (improved) {
+      return {
+        skill: improved.skill ? (SKILL_EN_TO_KO[improved.skill] ?? null) : null,
+        desc: improved.point || improved.reason || '',
+      };
+    }
+    const ach = latest.achievements?.[0];
+    if (ach) return { skill: null as SkillName | null, desc: ach };
+    return null;
+  }, [reports]);
+
+  const weakItem = useMemo(() => {
+    if (reports.length === 0) return null;
+    const latest = reports[0];
+    const weak = latest.lesson_comparison?.find(
+      c => c.status === 'needs_work' || c.status === 'regressed'
+    );
+    if (weak) {
+      return {
+        skill: weak.skill ? (SKILL_EN_TO_KO[weak.skill] ?? null) : null,
+        statusLabel: weak.status === 'needs_work' ? '개선 필요' : '퇴보',
+        desc: weak.point || weak.reason || '',
+      };
+    }
+    const imp = toLines(latest.improvement_points_raw ?? null)[0];
+    if (imp) return { skill: null as SkillName | null, statusLabel: '', desc: imp };
+    return null;
+  }, [reports]);
+
+  const drillItems = useMemo(() =>
+    reports.length > 0 ? toLines(reports[0].next_goals_raw ?? null).slice(0, 3) : [],
+  [reports]);
+
+  const drillSource = useMemo(() => {
+    if (reports.length === 0) return null;
+    const d = new Date(reports[0].created_at);
+    return `${d.getMonth() + 1}/${d.getDate()} 리포트 요약`;
+  }, [reports]);
+
   return (
+    <>
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>나의 성장 밸런스</Text>
+        <View>
+          <Text style={styles.cardTitle}>나의 성장 밸런스</Text>
+          {sinceText && <Text style={styles.cardSince}>{sinceText}</Text>}
+        </View>
         <TouchableOpacity
           style={styles.infoBtn}
           onPress={() => setShowInfo(v => !v)}
@@ -967,6 +1024,67 @@ export function GrowthBalanceCard({
         <Text style={styles.guideText}>레슨 기록마다 나의 변화를 쌓아가요</Text>
       </View>
     </View>
+
+    {(goodItem || weakItem) && (
+      <View style={styles.insightRow2Col}>
+        {goodItem && (
+          <View style={styles.insightCol}>
+            <Text style={styles.insightColTitle}>좋아진 점</Text>
+            <View style={styles.insightColCard}>
+              {goodItem.skill && (
+                <Text style={styles.insightSkillName}>{goodItem.skill}</Text>
+              )}
+              {goodItem.desc ? (
+                <Text style={styles.insightDesc}>{goodItem.desc}</Text>
+              ) : null}
+            </View>
+          </View>
+        )}
+        {weakItem && (
+          <View style={styles.insightCol}>
+            <Text style={[styles.insightColTitle, { color: TERRA }]}>보완할 점</Text>
+            <View style={[styles.insightColCard, styles.insightColCardWeak]}>
+              {weakItem.skill ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.insightSkillName}>{weakItem.skill}</Text>
+                  {weakItem.statusLabel ? (
+                    <Text style={styles.insightStatusText}>{weakItem.statusLabel}</Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {weakItem.desc ? (
+                <Text style={styles.insightDesc}>{weakItem.desc}</Text>
+              ) : null}
+            </View>
+          </View>
+        )}
+      </View>
+    )}
+
+    {drillItems.length > 0 && (
+      <>
+        <View style={styles.drillTitleRow}>
+          <Text style={styles.drillTitle}>
+            {weakItem?.skill ? `${weakItem.skill} 보완 연습 드릴` : '보완 연습 드릴'}
+          </Text>
+          {drillSource ? <Text style={styles.drillSource}>{drillSource}</Text> : null}
+        </View>
+        <View style={styles.drillCard}>
+          {drillItems.map((drill, i) => (
+            <View
+              key={i}
+              style={[styles.drillItem, i < drillItems.length - 1 && styles.drillItemBorder]}
+            >
+              <View style={styles.drillNum}>
+                <Text style={styles.drillNumText}>{i + 1}</Text>
+              </View>
+              <Text style={styles.drillText}>{drill}</Text>
+            </View>
+          ))}
+        </View>
+      </>
+    )}
+  </>
   );
 }
 
@@ -1187,6 +1305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between', marginBottom: 4,
   },
   cardTitle: { fontSize: 16, fontWeight: '700', color: TEXT_PRIMARY },
+  cardSince: { fontSize: 11, color: TEXT_MUTED, marginTop: 2 },
   progressSmall: { fontSize: 11, fontWeight: '600', color: TEXT_MUTED, marginTop: 2 },
   infoBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -1268,6 +1387,32 @@ const styles = StyleSheet.create({
   insightSectionHead: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 },
   insightSectionLabel: { fontSize: 13, fontWeight: '600', color: TERRA },
   insightText: { fontSize: 14, color: TEXT_PRIMARY, lineHeight: 21, marginBottom: 2 },
+  insightRow2Col: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  insightCol: { flex: 1, gap: 8 },
+  insightColTitle: { fontSize: 16, fontWeight: '700', color: TEXT_PRIMARY, marginLeft: 2 },
+  insightColCard: {
+    flex: 1, backgroundColor: CARD_WHITE, borderRadius: 16, padding: 14, gap: 6,
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 1,
+  },
+  insightColCardWeak: { borderWidth: 1.5, borderColor: '#E7C9B9' },
+  insightSkillName: { fontSize: 18, fontWeight: '700', color: TEXT_PRIMARY },
+  insightStatusText: { fontSize: 14, color: TEXT_MUTED },
+  insightDesc: { fontSize: 12, lineHeight: 18, color: '#4A3F38' },
+  drillTitleRow: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
+    paddingHorizontal: 2, marginBottom: 8, marginTop: 14,
+  },
+  drillTitle: { fontSize: 16, fontWeight: '700', color: TEXT_PRIMARY },
+  drillSource: { fontSize: 11, color: TEXT_MUTED },
+  drillCard: {
+    backgroundColor: CARD_WHITE, borderRadius: 16, padding: 16, gap: 0,
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 1,
+  },
+  drillItem: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 8 },
+  drillItemBorder: { borderBottomWidth: 1, borderBottomColor: DIVIDER },
+  drillNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: GOAL_BG, alignItems: 'center', justifyContent: 'center' },
+  drillNumText: { fontSize: 13, fontWeight: '700', color: TERRA },
+  drillText: { flex: 1, fontSize: 14, color: TEXT_PRIMARY, lineHeight: 20 },
 });
 
 const tip = StyleSheet.create({

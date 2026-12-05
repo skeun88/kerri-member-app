@@ -15,7 +15,7 @@ import {
   GrowthReport,
 } from '../../components/GrowthDashboard';
 import {
-  computeChangeEvents, GrowthBalanceCard, RecentChangesCard, InsightsCard,
+  GrowthBalanceCard, InsightsCard,
 } from '../../components/GrowthRadar';
 
 // ── Design tokens (홈 화면과 동일 팔레트) ──────────────────────
@@ -1104,22 +1104,15 @@ export default function ScheduleScreen() {
         )}
 
         {/* ── 성장 기록 탭 ── */}
-        {tab === 'report' && (() => {
-          const changeEvents = computeChangeEvents(growthReports);
-          return (
-            <View style={{ padding: 20, gap: 12 }}>
-              <GrowthBalanceCard
-                reports={growthReports}
-                hasReports={growthReports.length > 0}
-              />
-              <RecentChangesCard
-                changeEvents={changeEvents}
-                reports={growthReports}
-              />
-              <InsightsCard reports={growthReports} />
-            </View>
-          );
-        })()}
+        {tab === 'report' && (
+          <View style={{ padding: 20, gap: 12 }}>
+            <GrowthBalanceCard
+              reports={growthReports}
+              hasReports={growthReports.length > 0}
+            />
+            <InsightsCard reports={growthReports} />
+          </View>
+        )}
 
         <View style={{ height: 100 }} />
         </Animated.View>
