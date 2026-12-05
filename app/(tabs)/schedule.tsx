@@ -4,8 +4,10 @@ import {
   RefreshControl, Alert, Modal, ActivityIndicator, TextInput,
   SafeAreaView, KeyboardAvoidingView, Platform, Animated,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
 import { notifyCoachBoganRequest, notifyCoachBoganCancel } from '../../lib/notifications';
@@ -110,6 +112,7 @@ interface MemberReport {
 }
 
 function MakeupTab({ memberId, coachId, lessonDuration }: { memberId: string|null; coachId: string|null; lessonDuration: number }) {
+  const insetsMakeup = useSafeAreaInsets();
   const now = new Date();
   const [calMonth, setCalMonth] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [busySlots, setBusySlots] = useState<{ date: string; startMin: number; endMin: number }[]>([]);
@@ -380,7 +383,7 @@ function MakeupTab({ memberId, coachId, lessonDuration }: { memberId: string|nul
       <Modal visible={bookingModal} transparent animationType="slide" onRequestClose={() => setBookingModal(false)}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={s.modalOverlay}>
-          <View style={s.modalSheet}>
+          <View style={[s.modalSheet, { paddingBottom: Math.max(44, insetsMakeup.bottom + 24) }]}>
             <View style={s.modalHandle} />
             <Text style={s.modalTitle}>보강 신청</Text>
             <Text style={s.modalDate}>
@@ -593,6 +596,7 @@ function groupPaymentsByMonth(items: Payment[]): { month: string; items: Payment
 
 // ── 메인 ──────────────────────────────────────────────────
 export default function ScheduleScreen() {
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<MainTab>('schedule');
   const tabOpacity = useRef(new Animated.Value(1)).current;
   const tabTranslateY = useRef(new Animated.Value(0)).current;
@@ -907,6 +911,7 @@ export default function ScheduleScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + FLOATING_TAB_BAR_SPACE + 24 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1115,14 +1120,13 @@ export default function ScheduleScreen() {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
         </Animated.View>
       </ScrollView>
 
       {/* ── 결제 상세 모달 ── */}
       <Modal visible={payDetailModal} transparent animationType="slide" onRequestClose={() => setPayDetailModal(false)}>
         <View style={s.modalOverlay}>
-          <View style={s.modalSheet}>
+          <View style={[s.modalSheet, { paddingBottom: Math.max(44, insets.bottom + 24) }]}>
             <View style={s.modalHandle} />
             {selectedPayment && (
               <>
@@ -1166,7 +1170,7 @@ export default function ScheduleScreen() {
       {/* ── 레슨 상세 모달 ── */}
       <Modal visible={reportModal} transparent animationType="slide" onRequestClose={() => setReportModal(false)}>
         <View style={s.modalOverlay}>
-          <View style={s.modalSheet}>
+          <View style={[s.modalSheet, { paddingBottom: Math.max(44, insets.bottom + 24) }]}>
             <View style={s.modalHandle} />
             {selectedLesson && (
               <>

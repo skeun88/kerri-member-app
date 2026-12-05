@@ -3,7 +3,9 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   RefreshControl, Alert, ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
 import { PaymentSkeleton, FadeInView } from '../../components/Skeleton';
@@ -104,6 +106,7 @@ function buildTossHtml(params: {
 }
 
 export default function PaymentScreen() {
+  const insets = useSafeAreaInsets();
   const [pending, setPending] = useState<PendingPayment[]>([]);
   const [packages, setPackages] = useState<LessonPackage[]>([]);
   const [history, setHistory] = useState<PaymentHistory[]>([]);
@@ -172,7 +175,7 @@ export default function PaymentScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadData(); setRefreshing(false); }} tintColor={Colors.primary} />
         }
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + FLOATING_TAB_BAR_SPACE + 24 }}
       >
         {/* 미납 배너 */}
         {totalPending > 0 && (

@@ -45,8 +45,9 @@ export default function MemberTabBar({ state, navigation }: BottomTabBarProps) {
   const barHeight = isSmall ? 58 : 70;
   const iconSize = isSmall ? 20 : 24;
   const labelSize = isSmall ? 10 : 11.5;
+  // 안드로이드: Edge-to-Edge + 3버튼/제스처 내비 모두 대응, 최소 16px 보장
   const bottomPad = Platform.OS === 'android'
-    ? Math.max(insets.bottom, 8)
+    ? Math.max(insets.bottom, 16)
     : insets.bottom;
 
   const [reduceMotion, setReduceMotion] = useState(false);

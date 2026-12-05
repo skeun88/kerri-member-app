@@ -5,8 +5,10 @@ import {
   SafeAreaView, Image, Linking, Modal, Dimensions,
   TouchableWithoutFeedback, Platform, LayoutAnimation, UIManager,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
+import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
@@ -213,6 +215,7 @@ function formatNotifTime(isoStr: string): string {
 // ── Component ──────────────────────────────────────────────────
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [coachProfile, setCoachProfile] = useState<CoachProfile | null>(null);
   const [upcomingLessons, setUpcomingLessons] = useState<UpcomingLesson[]>([]);
@@ -711,7 +714,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + FLOATING_TAB_BAR_SPACE + 24 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -1314,7 +1317,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: BG },
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 100 },
+  scrollContent: {},
   center: { justifyContent: 'center', alignItems: 'center' },
 
   // Header

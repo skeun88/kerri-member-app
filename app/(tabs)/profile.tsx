@@ -4,6 +4,7 @@ import {
   RefreshControl, Alert, ActivityIndicator,
   SafeAreaView, Linking,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -12,6 +13,7 @@ import { supabase } from '../../lib/supabase';
 import { clearMemberPushToken } from '../../lib/notifications';
 import { KERRI_KAKAO_CHANNEL_URL, KERRI_KAKAO_CHANNEL_APP_URL } from '../../lib/config';
 import { ProfileSkeleton, FadeInView } from '../../components/Skeleton';
+import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 
 const BG = '#FAFAFA';
 const CARD = '#FFFFFF';
@@ -71,6 +73,7 @@ function MenuRow({ icon, label, onPress, danger, muted, value, disabled, isLast 
 }
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [profile, setProfile] = useState<MemberProfile | null>(null);
   const [email, setEmail] = useState('');
@@ -354,7 +357,7 @@ export default function ProfileScreen() {
           }
         </TouchableOpacity>
 
-        <View style={{ height: 80 }} />
+        <View style={{ height: insets.bottom + FLOATING_TAB_BAR_SPACE + 24 }} />
       </ScrollView>
     </SafeAreaView>
     </FadeInView>

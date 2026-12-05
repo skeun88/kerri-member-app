@@ -3,7 +3,9 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   RefreshControl, Modal, SafeAreaView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
 import { ReportSkeleton, FadeInView } from '../../components/Skeleton';
@@ -58,6 +60,7 @@ function SectionHead({ icon, title, color = TERRA }: { icon: string; title: stri
 
 // ── Main screen ────────────────────────────────────────────────
 export default function ReportScreen() {
+  const insets = useSafeAreaInsets();
   const [reports, setReports] = useState<CoachReport[]>([]);
   const [coachName, setCoachName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -258,7 +261,7 @@ export default function ReportScreen() {
       ) : (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + FLOATING_TAB_BAR_SPACE + 24 }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -519,7 +522,7 @@ const styles = StyleSheet.create({
   },
   freeBannerText: { fontSize: 13, color: TERRA },
 
-  scrollContent: { paddingBottom: 100 },
+  scrollContent: {},
 
   emptyBox: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 32, gap: 12 },
   emptyTitle: { fontSize: 16, fontWeight: '700', color: TEXT_PRIMARY },
