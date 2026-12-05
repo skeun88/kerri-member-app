@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>NTRP 목표 설정</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#8A4B35}a:hover{color:#6B3826}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; background: #8C8077; font-family: 'Noto Sans KR', sans-serif; color: #2B211C; display: flex; flex-direction: column; justify-content: flex-end">
+<div style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 12px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #DDD3C8"></div>
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 20px; font-weight: 700">목표 레벨 설정</h1>
+<button aria-label="닫기" style="width: 44px; height: 44px; border: none; background: none; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B211C" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div style="background: #F5F0EA; border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #6E625A">지금 내 레벨</span><span style="font-size: 20px; font-weight: 700">NTRP 2.8</span></div>
+<span style="display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 13px; background: #E5EEF8; color: #234F86; font-size: 12px; font-weight: 700"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>코치 인증 11/30</span>
+</div>
+<span style="font-size: 14px; font-weight: 700">어디까지 가볼까요?</span>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button style="text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid #DDD3C8; background: #FFFFFF; font-family: 'Noto Sans KR', sans-serif; color: #2B211C; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 700">2.5</span>
+<span style="font-size: 12px; line-height: 1.5; color: #6E625A">느린 공은 방향을 정해 넘기고, 짧은 랠리를 이어갈 수 있어요.</span>
+</button>
+<button style="text-align: left; padding: 12px 14px; border-radius: 14px; border: 2px solid #A35F45; background: #FBF4F0; font-family: 'Noto Sans KR', sans-serif; color: #2B211C; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 700">3.0 <span style="margin-left: 6px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #A35F45; color: #FFFFFF">추천 · 3~6개월</span></span>
+<span style="font-size: 12px; line-height: 1.5; color: #4A3F38">보통 속도의 공을 크로스로 꾸준히 주고받고, 서브 리턴을 안정적으로 넣어요.</span>
+</button>
+<button style="text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid #DDD3C8; background: #FFFFFF; font-family: 'Noto Sans KR', sans-serif; color: #2B211C; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 700">3.5</span>
+<span style="font-size: 12px; line-height: 1.5; color: #6E625A">깊이와 방향을 조절하고, 네트 앞 플레이와 복식 포지션을 활용해요.</span>
+</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 700">동작별 목표 (3.0 기준)</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<div style="background: #F5F0EA; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E625A">포핸드</span><span style="font-size: 14px; font-weight: 700">3.1 <span style="color: #234F86; font-size: 12px">달성</span></span></div>
+<div style="background: #FBEDE4; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #8A4B35">백핸드</span><span style="font-size: 14px; font-weight: 700">2.4 → 3.0</span></div>
+<div style="background: #F5F0EA; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E625A">서브</span><span style="font-size: 14px; font-weight: 700">2.6 → 3.0</span></div>
+<div style="background: #F5F0EA; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E625A">발리</span><span style="font-size: 14px; font-weight: 700">2.9 → 3.0</span></div>
+<div style="background: #F5F0EA; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E625A">풋워크</span><span style="font-size: 14px; font-weight: 700">2.7 → 3.0</span></div>
+<div style="background: #F5F0EA; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E625A">랠리</span><span style="font-size: 14px; font-weight: 700">3.2 <span style="color: #234F86; font-size: 12px">달성</span></span></div>
+</div>
+</div>
+<a href="Main.dc.html" style="height: 52px; border-radius: 14px; background: #A35F45; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">3.0을 목표로 설정</a>
+<p style="margin: 0; font-size: 11px; color: #6E625A; text-align: center">레벨 설명은 KERRI 기준이에요. 현재 레벨은 코치님이 확인해요.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
