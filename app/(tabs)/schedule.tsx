@@ -15,7 +15,7 @@ import {
   GrowthReport,
 } from '../../components/GrowthDashboard';
 import {
-  GrowthBalanceCard, InsightsCard,
+  GrowthBalanceCard, InsightsCard, NtrpRadarCard,
 } from '../../components/GrowthRadar';
 
 // ── Design tokens (홈 화면과 동일 팔레트) ──────────────────────
@@ -1106,6 +1106,7 @@ export default function ScheduleScreen() {
         {/* ── 성장 기록 탭 ── */}
         {tab === 'report' && (
           <View style={{ padding: 20, gap: 12 }}>
+            <NtrpRadarCard memberId={member?.id} />
             <GrowthBalanceCard
               reports={growthReports}
               hasReports={growthReports.length > 0}

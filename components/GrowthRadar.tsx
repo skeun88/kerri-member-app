@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Pressable, Modal,
-  FlatList, ScrollView,
+  FlatList, ScrollView, ActivityIndicator,
 } from 'react-native';
+import { supabase } from '../lib/supabase';
 import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -380,24 +381,38 @@ function HexRadarChart({
   animPhase,
   hasPrevious,
   onSkillPress,
+  axisMin: axisMinProp,
+  axisMax: axisMaxProp,
+  goalLevel,
+  ntrpMode,
 }: {
   skillScores: SkillScoreResult[];
   animPhase: number;
   hasPrevious: boolean;
   onSkillPress?: (index: number) => void;
+  axisMin?: number;
+  axisMax?: number;
+  goalLevel?: number | null;
+  ntrpMode?: boolean;
 }) {
-  const { axisMin, axisMax } = computeAxisRange(skillScores);
+  const computed = computeAxisRange(skillScores);
+  const axisMin = axisMinProp ?? computed.axisMin;
+  const axisMax = axisMaxProp ?? computed.axisMax;
   const range = axisMax - axisMin;
+  const baseVal = ntrpMode ? axisMin : BASE_SCORE;
 
   const displayCurrent = skillScores.map(s => {
-    const target = s.current ?? BASE_SCORE;
-    const from = s.previous ?? BASE_SCORE;
+    const target = s.current ?? baseVal;
+    const from = s.previous ?? baseVal;
     return from + (target - from) * animPhase;
   });
 
-  const displayPrev = skillScores.map(s => s.previous ?? BASE_SCORE);
+  const displayPrev = skillScores.map(s => s.previous ?? baseVal);
   const currentPath = closedDataPath(displayCurrent, axisMin, axisMax);
   const prevPath = hasPrevious ? closedDataPath(displayPrev, axisMin, axisMax) : '';
+  const goalPath = goalLevel != null
+    ? closedDataPath(SKILLS.map(() => goalLevel), axisMin, axisMax)
+    : '';
 
   const ringEntries = ([1 / 3, 2 / 3, 1] as const).map(f => ({
     value: axisMin + f * range,
@@ -423,9 +438,14 @@ function HexRadarChart({
 
       {/* Axis lines */}
       {SKILLS.map((_, i) => {
-        const pt = getPoint(i, 100);
+        const pt = getPoint(i, axisMax, axisMin, axisMax);
         return <Line key={i} x1={CX} y1={CY} x2={pt.x} y2={pt.y} stroke={GRID_COLOR} strokeWidth={1} />;
       })}
+
+      {/* Goal polygon (terra dashed, behind everything) */}
+      {goalPath ? (
+        <Path d={goalPath} fill="none" stroke={TERRA} strokeWidth={1.5} strokeDasharray="6,4" strokeOpacity={0.4} />
+      ) : null}
 
       {/* Previous polygon (gray dashed) */}
       {prevPath ? (
@@ -443,7 +463,10 @@ function HexRadarChart({
         const isRated = skillScores[i].rated;
         const align = i === 0 || i === 3 ? 'middle' : i === 1 || i === 2 ? 'start' : 'end';
         const baseY = i === 0 ? ly - 10 : i === 3 ? ly + 8 : ly + 2;
-        const displayScore = isRated ? Math.round(displayCurrent[i]) : BASE_SCORE;
+        const rawScore = displayCurrent[i];
+        const displayLabel = isRated
+          ? (ntrpMode ? rawScore.toFixed(1) : String(Math.round(rawScore)))
+          : (ntrpMode ? '—' : '기본 20');
 
         return (
           <G key={i} onPress={() => onSkillPress?.(i)}>
@@ -460,7 +483,7 @@ function HexRadarChart({
               textAnchor={align} fontSize={9} fontWeight="600"
               fill={isRated ? TERRA : TEXT_MUTED}
             >
-              {isRated ? `${displayScore}` : '기본 20'}
+              {displayLabel}
             </SvgText>
           </G>
         );
@@ -1293,6 +1316,178 @@ export function InsightsCard({ reports }: { reports: GrowthReport[] }) {
   );
 }
 
+// ── NTRP Radar Card ───────────────────────────────────────────
+type NtrpStrokeRow = {
+  stroke: string;
+  level: number;
+  source: string;
+  certified_at: string;
+};
+
+const KO_TO_EN: Record<SkillName, string> = {
+  '포핸드': 'forehand', '백핸드': 'backhand',
+  '서브': 'serve', '발리': 'volley',
+  '풋워크': 'footwork', '랠리': 'rally',
+};
+
+export function NtrpRadarCard({ memberId }: { memberId?: string }) {
+  const [loading, setLoading] = useState(true);
+  const [strokeLevels, setStrokeLevels] = useState<NtrpStrokeRow[]>([]);
+  const [prevLevels, setPrevLevels] = useState<Partial<Record<string, number>>>({});
+  const [goalNtrp, setGoalNtrp] = useState<number | null>(null);
+  const [animPhase, setAnimPhase] = useState(0);
+  const animRef = useRef<number | null>(null);
+
+  const load = useCallback(async (mId: string) => {
+    setLoading(true);
+    const [levelsRes, snapshotsRes, goalRes] = await Promise.all([
+      (supabase as any)
+        .from('member_stroke_levels')
+        .select('stroke, level, source, certified_at')
+        .eq('member_id', mId),
+      (supabase as any)
+        .from('member_level_snapshots')
+        .select('snapshot_date, levels')
+        .eq('member_id', mId)
+        .order('snapshot_date', { ascending: false })
+        .limit(1),
+      (supabase as any)
+        .from('member_goals')
+        .select('target_ntrp')
+        .eq('member_id', mId)
+        .maybeSingle(),
+    ]);
+    setStrokeLevels((levelsRes.data ?? []) as NtrpStrokeRow[]);
+    const snap = snapshotsRes.data?.[0];
+    setPrevLevels(snap ? (snap.levels as Record<string, number>) : {});
+    setGoalNtrp(goalRes.data?.target_ntrp != null ? Number(goalRes.data.target_ntrp) : null);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!memberId) { setLoading(false); return; }
+    load(memberId);
+  }, [memberId, load]);
+
+  useEffect(() => {
+    if (strokeLevels.length === 0) return;
+    if (animRef.current != null) cancelAnimationFrame(animRef.current);
+    let cancelled = false;
+    setAnimPhase(0);
+    const start = Date.now(), dur = 500;
+    const step = () => {
+      if (cancelled) return;
+      const t = Math.min((Date.now() - start) / dur, 1);
+      setAnimPhase(1 - Math.pow(1 - t, 3));
+      if (t < 1) animRef.current = requestAnimationFrame(step);
+      else animRef.current = null;
+    };
+    animRef.current = requestAnimationFrame(step);
+    return () => { cancelled = true; if (animRef.current != null) cancelAnimationFrame(animRef.current); };
+  }, [strokeLevels.length]);
+
+  const skillScores: SkillScoreResult[] = useMemo(() => {
+    return SKILLS.map(koName => {
+      const enKey = KO_TO_EN[koName];
+      const row = strokeLevels.find(r => r.stroke === enKey);
+      const prevLevel = enKey && prevLevels[enKey] != null ? Number(prevLevels[enKey]) : null;
+      const current = row ? Number(row.level) : null;
+      return {
+        skill: koName,
+        current,
+        previous: prevLevel,
+        delta: current !== null && prevLevel !== null ? current - prevLevel : 0,
+        rated: !!row,
+        status: null,
+        reason: null,
+        planId: null,
+        lessonId: null,
+      };
+    });
+  }, [strokeLevels, prevLevels]);
+
+  const sinceText = useMemo(() => {
+    if (strokeLevels.length === 0) return null;
+    const oldest = strokeLevels.reduce((a, b) =>
+      new Date(a.certified_at) < new Date(b.certified_at) ? a : b
+    );
+    const days = Math.floor((Date.now() - new Date(oldest.certified_at).getTime()) / 86400000);
+    if (days <= 0) return '오늘 첫 기록';
+    return `첫 기록부터 ${days}일째`;
+  }, [strokeLevels]);
+
+  const isCoachCertified = strokeLevels.some(r =>
+    r.source === 'coach_initial' || r.source === 'coach_edited' || r.source === 'coach_confirmed'
+  );
+  const hasPrevSnapshot = Object.keys(prevLevels).length > 0;
+
+  if (loading) {
+    return (
+      <View style={ntrpStyles.card}>
+        <ActivityIndicator color={TERRA} style={{ padding: 24 }} />
+      </View>
+    );
+  }
+
+  if (strokeLevels.length === 0) {
+    return (
+      <View style={ntrpStyles.card}>
+        <Text style={ntrpStyles.title}>NTRP 성장 기록</Text>
+        <View style={ntrpStyles.empty}>
+          <Ionicons name="analytics-outline" size={36} color={DIVIDER} />
+          <Text style={ntrpStyles.emptyText}>코치가 초기 레벨을 설정하면{'\n'}여기에 나타나요</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={ntrpStyles.card}>
+      <View style={ntrpStyles.headerRow}>
+        <View>
+          <Text style={ntrpStyles.title}>NTRP 성장 기록</Text>
+          {sinceText && <Text style={ntrpStyles.since}>{sinceText}</Text>}
+        </View>
+        {isCoachCertified && (
+          <View style={ntrpStyles.certBadge}>
+            <Ionicons name="checkmark-circle" size={13} color={TERRA} />
+            <Text style={ntrpStyles.certText}>코치 인증</Text>
+          </View>
+        )}
+      </View>
+
+      <HexRadarChart
+        skillScores={skillScores}
+        animPhase={animPhase}
+        hasPrevious={hasPrevSnapshot}
+        axisMin={1.0}
+        axisMax={5.0}
+        goalLevel={goalNtrp}
+        ntrpMode
+      />
+
+      <View style={ntrpStyles.legendRow}>
+        <View style={ntrpStyles.legendItem}>
+          <View style={ntrpStyles.legendLineTerra} />
+          <Text style={ntrpStyles.legendText}>현재</Text>
+        </View>
+        {hasPrevSnapshot && (
+          <View style={ntrpStyles.legendItem}>
+            <View style={ntrpStyles.legendLinePrev} />
+            <Text style={ntrpStyles.legendText}>1달 전</Text>
+          </View>
+        )}
+        {goalNtrp != null && (
+          <View style={ntrpStyles.legendItem}>
+            <View style={ntrpStyles.legendLineGoal} />
+            <Text style={ntrpStyles.legendText}>목표 {goalNtrp.toFixed(1)}</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 // ── Styles ─────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   card: {
@@ -1521,4 +1716,32 @@ const bsRow = StyleSheet.create({
     borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4,
   },
   pendingText: { fontSize: 11, fontWeight: '700', color: TEXT_MUTED },
+});
+
+const ntrpStyles = StyleSheet.create({
+  card: {
+    backgroundColor: CARD_WHITE, borderRadius: 20, padding: 20,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
+  headerRow: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    justifyContent: 'space-between', marginBottom: 4,
+  },
+  title: { fontSize: 16, fontWeight: '700', color: TEXT_PRIMARY },
+  since: { fontSize: 11, color: TEXT_MUTED, marginTop: 2 },
+  certBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: GOAL_BG, borderRadius: 10,
+    paddingHorizontal: 8, paddingVertical: 4,
+  },
+  certText: { fontSize: 12, color: TERRA, fontWeight: '600' },
+  legendRow: { flexDirection: 'row', gap: 16, justifyContent: 'center', marginTop: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendLineTerra: { width: 20, height: 2.5, backgroundColor: TERRA, borderRadius: 2 },
+  legendLinePrev: { width: 20, height: 2, backgroundColor: '#bbb', borderRadius: 2 },
+  legendLineGoal: { width: 20, height: 2, backgroundColor: TERRA, borderRadius: 2, opacity: 0.4 },
+  legendText: { fontSize: 11, color: TEXT_MUTED },
+  empty: { alignItems: 'center', paddingVertical: 24, gap: 10 },
+  emptyText: { fontSize: 13, color: TEXT_MUTED, textAlign: 'center', lineHeight: 20 },
 });
