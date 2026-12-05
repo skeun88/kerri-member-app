@@ -105,15 +105,17 @@ CREATE POLICY "le: coach read their members"
   );
 
 
--- ── 3. 월초 스냅샷 ────────────────────────────────────────────
--- 매달 1일 00:00 KST에 cron으로 삽입. 1B 월간 리포트 화면용.
--- month는 항상 해당 월의 1일 (예: 2026-12-01)
+-- ── 3. 월간 스냅샷 ────────────────────────────────────────────
+-- 첫 리포트 날짜 기준 1달 단위로 삽입 (캘린더 1일 아님).
+-- 예: 첫 리포트 12/5 → 1월 스냅샷 1/5, 2월 스냅샷 2/5
+-- 차트에서 1달 전 점선(비교선)으로 사용.
+-- snapshot_date = 해당 스냅샷의 기준 날짜
 CREATE TABLE IF NOT EXISTS public.member_level_snapshots (
-  member_id   uuid  NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
-  month       date  NOT NULL, -- YYYY-MM-01
-  levels      jsonb NOT NULL, -- {"forehand":2.5,"backhand":2.0,...}
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (member_id, month)
+  member_id      uuid  NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  snapshot_date  date  NOT NULL, -- 첫 리포트 날짜 + N개월 (예: 2027-01-05)
+  levels         jsonb NOT NULL, -- {"forehand":2.5,"backhand":2.0,...}
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (member_id, snapshot_date)
 );
 
 ALTER TABLE public.member_level_snapshots ENABLE ROW LEVEL SECURITY;
