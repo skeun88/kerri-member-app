@@ -169,16 +169,14 @@ useEffect(() => {
     }
   }
 
-  if (loading || !isNavigationReady) {
-    return (
-      <GestureHandlerRootView style={styles.flex}>
-        <LoadingScreen onRetry={initSession} />
-      </GestureHandlerRootView>
-    );
-  }
+  // showLoading: LoadingScreen이 화면에 뜨 있는지 여부
+  // isNavigationReady 되면 hiding=true → 200ms fade-out 후 onHidden에서 false
+  const [showLoading, setShowLoading] = useState(true);
+  const isHiding = !loading && isNavigationReady;
 
   return (
     <GestureHandlerRootView style={styles.flex}>
+      {/* Stack은 항상 렌더: LoadingScreen이 위에 overlay되어 커버함 */}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
@@ -186,6 +184,13 @@ useEffect(() => {
         <Stack.Screen name="subscription" />
         <Stack.Screen name="write-review" />
       </Stack>
+      {showLoading && (
+        <LoadingScreen
+          onRetry={initSession}
+          hiding={isHiding}
+          onHidden={() => setShowLoading(false)}
+        />
+      )}
     </GestureHandlerRootView>
   );
 }

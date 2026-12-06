@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Text,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Colors } from '../lib/theme';
 
@@ -19,9 +18,17 @@ const ARC3 = 'M 6.144 28 A 16 16 0 0 1 15.859 4.545';
 interface Props {
   onRetry?: () => void;
   timeoutMs?: number;
+  /**
+   * true로 바뀌면 200ms fade-out 후 onHidden 호출.
+   * _layout에서 isNavigationReady가 true가 되면 hiding=true를 넘기고,
+   * onHidden 콜백에서 LoadingScreen을 unmount한다.
+   * 이렇게 하면 Stack 렌더 직전 흰 화면 플래시가 없어진다.
+   */
+  hiding?: boolean;
+  onHidden?: () => void;
 }
 
-export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
+export function LoadingScreen({ onRetry, timeoutMs = 5000, hiding = false, onHidden }: Props) {
   const [showRetry, setShowRetry] = useState(false);
   const rotation = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -31,6 +38,7 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
     return () => clearTimeout(timer);
   }, [timeoutMs]);
 
+  // mount: fade-in + spinner 시작
   useEffect(() => {
     Animated.timing(opacity, {
       toValue: 1,
@@ -46,13 +54,25 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
     ).start();
   }, [rotation, opacity]);
 
+  // hiding=true → fade-out 후 onHidden 호출
+  useEffect(() => {
+    if (!hiding) return;
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onHidden?.();
+    });
+  }, [hiding, opacity, onHidden]);
+
   const spin = rotation.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <Animated.View style={[styles.content, { opacity }]}>
         <Text style={styles.wordmark}>KERRI</Text>
         {showRetry ? (
@@ -69,13 +89,14 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
           </Animated.View>
         )}
       </Animated.View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    // Stack 위에 overlay — position:absolute로 커버하고 fade-out 후 unmount
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: Colors.background,
   },
   content: {
