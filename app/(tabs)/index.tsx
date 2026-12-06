@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   RefreshControl, TextInput, Alert, ActivityIndicator,
-  SafeAreaView, Image, Linking, Modal, Dimensions,
+  SafeAreaView, Image, Linking, Modal, Dimensions, useWindowDimensions,
   TouchableWithoutFeedback, Platform, LayoutAnimation, UIManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +29,6 @@ const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
 const DIVIDER = '#E8EBEF';
 const STAT_BG = '#FDFAF8';
-const SCREEN_W = Dimensions.get('window').width;
 
 // ── Interfaces ─────────────────────────────────────────────────
 interface MemberInfo {
@@ -216,6 +215,7 @@ function formatNotifTime(isoStr: string): string {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [coachProfile, setCoachProfile] = useState<CoachProfile | null>(null);
   const [upcomingLessons, setUpcomingLessons] = useState<UpcomingLesson[]>([]);
@@ -686,10 +686,10 @@ export default function HomeScreen() {
 
   // ── Popover helpers ─────────────────────────────────────────
   function getDatePopoverLeft(anchor: PopoverAnchor): number {
-    const popW = Math.min(SCREEN_W - 32, 260);
+    const popW = Math.min(windowWidth - 32, 260);
     let left = anchor.x - popW / 2;
     if (left < 16) left = 16;
-    if (left + popW > SCREEN_W - 16) left = SCREEN_W - 16 - popW;
+    if (left + popW > windowWidth - 16) left = windowWidth - 16 - popW;
     return left;
   }
 
@@ -698,7 +698,7 @@ export default function HomeScreen() {
   }
 
   function getNotifPopoverLeft(anchor: PopoverAnchor): number {
-    const popW = Math.min(SCREEN_W - 32, 320);
+    const popW = Math.min(windowWidth - 32, 320);
     let left = anchor.x - popW;
     if (left < 16) left = 16;
     return left;
@@ -1147,7 +1147,7 @@ export default function HomeScreen() {
         <TouchableWithoutFeedback onPress={() => setDatePopoverVisible(false)}>
           <View style={styles.popoverOverlay}>
             {datePopoverAnchor && (() => {
-              const popW = Math.min(SCREEN_W - 32, 260);
+              const popW = Math.min(windowWidth - 32, 260);
               const left = getDatePopoverLeft(datePopoverAnchor);
               const arrowLeft = getDatePopoverArrowLeft(datePopoverAnchor, left);
               return (
@@ -1219,7 +1219,7 @@ export default function HomeScreen() {
         <TouchableWithoutFeedback onPress={() => { closeAllNotifSwipeables(); setNotifPopoverVisible(false); }}>
           <View style={styles.popoverOverlay}>
             {notifPopoverAnchor && (() => {
-              const popW = Math.min(SCREEN_W - 32, 320);
+              const popW = Math.min(windowWidth - 32, 320);
               const left = getNotifPopoverLeft(notifPopoverAnchor);
               return (
                 <TouchableWithoutFeedback>
