@@ -72,6 +72,7 @@ export default function RootLayout() {
 
     if (!onboardingChecked) {
       if (inOnboarding) {
+        setOnboardingChecked(true);
         setIsNavigationReady(true);
       } else {
         checkOnboarding();
