@@ -24,6 +24,7 @@ interface Props {
 export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
   const [showRetry, setShowRetry] = useState(false);
   const rotation = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const timer = setTimeout(() => setShowRetry(true), timeoutMs);
@@ -31,6 +32,11 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
   }, [timeoutMs]);
 
   useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
     Animated.loop(
       Animated.timing(rotation, {
         toValue: 1,
@@ -38,7 +44,7 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
         useNativeDriver: true,
       })
     ).start();
-  }, [rotation]);
+  }, [rotation, opacity]);
 
   const spin = rotation.interpolate({
     inputRange: [0, 1],
@@ -47,7 +53,7 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      <Animated.View style={[styles.content, { opacity }]}>
         <Text style={styles.wordmark}>KERRI</Text>
         {showRetry ? (
           <TouchableOpacity onPress={onRetry} style={styles.retryButton} activeOpacity={0.7}>
@@ -62,7 +68,7 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000 }: Props) {
             </Svg>
           </Animated.View>
         )}
-      </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
