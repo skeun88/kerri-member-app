@@ -29,14 +29,12 @@ export default function KidsOnboardingScreen() {
   const [childName, setChildName] = useState('');
   const [school, setSchool] = useState('');
   const [grade, setGrade] = useState<string | null>(null);
-  const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
 
   const allComplete =
     childName.trim() !== '' &&
     school.trim() !== '' &&
     grade !== null &&
-    guardianName.trim() !== '' &&
     guardianPhone.length >= 9;
 
   async function handleStart() {
@@ -57,7 +55,6 @@ export default function KidsOnboardingScreen() {
         name: childName.trim(),
         school: school.trim(),
         grade: Number(grade),
-        guardian_name: guardianName.trim(),
         guardian_phone: guardianPhone,
         coach_id: KIDS_COACH_ID,
         app_variant: 'kids',
@@ -140,20 +137,6 @@ export default function KidsOnboardingScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>학부모 이름</Text>
-            <TextInput
-              style={styles.input}
-              value={guardianName}
-              onChangeText={setGuardianName}
-              placeholder="이름을 입력해주세요"
-              placeholderTextColor={TEXT_MUTED}
-              returnKeyType="next"
-            />
           </View>
 
           <View style={styles.divider} />
