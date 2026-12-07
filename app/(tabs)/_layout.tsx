@@ -12,6 +12,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="payment" options={{ href: null }} />
       <Tabs.Screen name="report" />
       <Tabs.Screen name="profile" />
+      <Tabs.Screen name="kids-home" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -58,7 +58,7 @@ export default function RootLayout() {
     const seg0 = segments[0] as string | undefined;
     const seg1 = segments[1] as string | undefined;
     const inAuth = seg0 === '(auth)';
-    const inOnboarding = seg0 === '(auth)' && seg1 === 'onboarding';
+    const inOnboarding = seg0 === '(auth)' && (seg1 === 'onboarding' || seg1 === 'kids-onboarding');
     const inQrOnboarding = seg0 === 'qr-onboarding';
 
     if (!session) {
@@ -152,10 +152,15 @@ useEffect(() => {
       }
 
       const needsOnboarding = !member.onboarding_completed;
-      const inOnboarding = curSeg1 === 'onboarding';
+      const inOnboarding = curSeg1 === 'onboarding' || curSeg1 === 'kids-onboarding';
+      const appVariant = process.env.EXPO_PUBLIC_APP_VARIANT;
 
       if (needsOnboarding && !inOnboarding) {
-        router.replace('/(auth)/onboarding');
+        if (appVariant === 'kids') {
+          router.replace('/(auth)/kids-onboarding');
+        } else {
+          router.replace('/(auth)/onboarding');
+        }
       } else if (!needsOnboarding && curSeg0 === '(auth)') {
         router.replace('/(tabs)');
       }

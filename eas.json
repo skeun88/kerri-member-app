@@ -29,6 +29,13 @@
       "env": {
         "EXPO_PUBLIC_IS_BETA": "true"
       }
+    },
+    "kids": {
+      "autoIncrement": true,
+      "channel": "kids",
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "kids"
+      }
     }
   },
   "submit": {

@@ -14,6 +14,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
 import { HomeSkeleton, FadeInView } from '../../components/Skeleton';
 import AiConsentScreen from '../consent/ai-consent';
+import KidsHomeScreen from './kids-home';
+
+const APP_VARIANT = process.env.EXPO_PUBLIC_APP_VARIANT;
 
 if (Platform.OS === 'android') {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -213,6 +216,8 @@ function formatNotifTime(isoStr: string): string {
 
 // ── Component ──────────────────────────────────────────────────
 export default function HomeScreen() {
+  // 빌드 타임 상수이므로 훅 호출 순서가 런타임에 바뀌지 않음
+  if (APP_VARIANT === 'kids') return <KidsHomeScreen />;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
