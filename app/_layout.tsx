@@ -188,6 +188,7 @@ useEffect(() => {
         <Stack.Screen name="qr-onboarding" />
         <Stack.Screen name="subscription" />
         <Stack.Screen name="write-review" />
+        <Stack.Screen name="kids" />
       </Stack>
       {showLoading && (
         <LoadingScreen

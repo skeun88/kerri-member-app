@@ -781,6 +781,26 @@ export default function HomeScreen() {
         {/* ── Not connected: invite code ────────────────────────── */}
         {!member && (
           <View style={styles.inviteBox}>
+            {/* 키즈 수업 신청 배너 */}
+            <TouchableOpacity
+              style={styles.kidsBanner}
+              onPress={() => router.push('/kids')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.kidsBannerEmoji}>🎾</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.kidsBannerTitle}>KERRI 키즈 수업 신청</Text>
+                <Text style={styles.kidsBannerSub}>목동 초등학생 그룹 테니스</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={TERRA} />
+            </TouchableOpacity>
+
+            <View style={styles.inviteDividerRow}>
+              <View style={styles.invideDividerLine} />
+              <Text style={styles.inviteDividerText}>또는</Text>
+              <View style={styles.invideDividerLine} />
+            </View>
+
             <Ionicons name="link-outline" size={32} color={TERRA} style={{ marginBottom: 10 }} />
             <Text style={styles.inviteTitle}>코치가 보낸 초대 코드를 입력해주세요</Text>
             <Text style={styles.inviteDesc}>코치에게 받은 초대 코드를 입력하면{'\n'}레슨 정보와 자동으로 연결됩니다</Text>
@@ -1383,6 +1403,20 @@ const styles = StyleSheet.create({
     paddingVertical: 14, alignItems: 'center',
   },
   inviteBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  kidsBanner: {
+    width: '100%', flexDirection: 'row', alignItems: 'center',
+    backgroundColor: LESSON_CARD_BG, borderRadius: 14,
+    padding: 14, gap: 10, marginBottom: 4,
+  },
+  kidsBannerEmoji: { fontSize: 24 },
+  kidsBannerTitle: { fontSize: 15, fontWeight: '800', color: TEXT_PRIMARY },
+  kidsBannerSub: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
+  inviteDividerRow: {
+    flexDirection: 'row', alignItems: 'center', width: '100%',
+    gap: 10, marginVertical: 16,
+  },
+  invideDividerLine: { flex: 1, height: 1, backgroundColor: DIVIDER },
+  inviteDividerText: { fontSize: 12, color: TEXT_MUTED },
 
   // Next lesson card (peach) — now ABOVE calendar
   nextLessonCard: {
