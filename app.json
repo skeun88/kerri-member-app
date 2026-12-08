@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.kerri.memberapp",
-      "buildNumber": "45",
+      "buildNumber": "47",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.kerri.memberapp",
-      "versionCode": 47,
+      "versionCode": 49,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS"
       ]
