@@ -63,8 +63,12 @@ export default function LoginScreen() {
     setLoading(true);
     setError('');
     try {
+      // 학부모와 개인 회원은 별도 Edge Function 사용
+      // 학부모: verify-parent-code (독립 계정 생성)
+      // 개인 회원: verify-invite-code (기존 방식 유지)
+      const fnName = userType === 'parent' ? 'verify-parent-code' : 'verify-invite-code';
       const res = await fetch(
-        `${SUPABASE_URL}/functions/v1/verify-invite-code`,
+        `${SUPABASE_URL}/functions/v1/${fnName}`,
         {
           method: 'POST',
           headers: {
@@ -81,7 +85,7 @@ export default function LoginScreen() {
         const msg =
           data?.message ??
           (data?.error === 'invalid_code'
-            ? '초대 코드가 올바르지 않습니다.\n코치에게 다시 확인해주세요.'
+            ? '초대 코드가 올바르지 않습니다.\n관리자에게 확인해주세요.'
             : '로그인 중 오류가 발생했습니다. 다시 시도해주세요.');
         setError(msg);
         return;
@@ -104,24 +108,24 @@ export default function LoginScreen() {
       }
 
       const { data: { session: verifiedSession } } = await supabase.auth.getSession();
-      console.log('[LOGIN] setSession 후 세션:', verifiedSession?.user?.id ?? 'null');
-
       if (!verifiedSession) {
-        console.error('[LOGIN] setSession 성공했지만 세션 null — onAuthStateChange SIGNED_OUT 가능성');
         setError('세션 초기화 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.');
         return;
       }
 
-      const member = await getMyMemberRow();
-      console.log('[LOGIN] member:', member ? `id=${member.id} birth_date=${member.birth_date}` : 'null');
-
       registerMemberPushToken().catch(() => {});
 
+      // 학부모: parent 홈으로 직접 이동 (온보딩 없음)
+      if (userType === 'parent') {
+        router.replace('/(parent)');
+        return;
+      }
+
+      // 개인 회원: 기존 온보딩 체크 유지
+      const member = await getMyMemberRow();
       if (member?.onboarding_completed) {
-        console.log('[LOGIN] → /(tabs) 이동');
         router.replace('/(tabs)');
       } else {
-        console.log('[LOGIN] → /(auth)/onboarding 이동');
         router.replace('/(auth)/onboarding');
       }
     } catch (e) {

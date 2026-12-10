@@ -136,9 +136,29 @@ useEffect(() => {
   async function checkOnboarding() {
     setOnboardingChecked(true);
     try {
-      // 학부모 유형이면 parent 홈으로 분기
+      // 학부모 유형: parent_profiles 서버 검증 후 분기
       const userType = await AsyncStorage.getItem('kerri_login_user_type').catch(() => null);
       if (userType === 'parent') {
+        try {
+          const { data: { session: curSession } } = await supabase.auth.getSession();
+          if (curSession) {
+            const { data: parentProfile } = await supabase
+              .from('parent_profiles')
+              .select('id, is_active')
+              .eq('user_id', curSession.user.id)
+              .maybeSingle();
+
+            if (!parentProfile || !parentProfile.is_active) {
+              // 미활성화 또는 비활성 학부모 → 로그인으로 돌려보냄
+              await supabase.auth.signOut();
+              router.replace('/(auth)/login');
+              setIsNavigationReady(true);
+              return;
+            }
+          }
+        } catch {
+          // 네트워크 오류 시 현재 경로 유지
+        }
         const curSeg0 = segmentsRef.current[0] as string | undefined;
         if (curSeg0 !== '(parent)') {
           router.replace('/(parent)');
