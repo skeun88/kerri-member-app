@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator, SafeAreaView,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, getMyMemberRow } from '../../lib/supabase';
 import { registerMemberPushToken } from '../../lib/notifications';
+
+const USER_TYPE_KEY = 'kerri_login_user_type';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -31,6 +34,18 @@ export default function LoginScreen() {
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [userType, setUserType] = useState<'member' | 'parent'>('member');
+
+  useEffect(() => {
+    AsyncStorage.getItem(USER_TYPE_KEY).then(v => {
+      if (v === 'parent') setUserType('parent');
+    }).catch(() => {});
+  }, []);
+
+  function handleSelectUserType(type: 'member' | 'parent') {
+    setUserType(type);
+    AsyncStorage.setItem(USER_TYPE_KEY, type).catch(() => {});
+  }
 
   const isReady = inviteCode.trim().length >= 4;
 
@@ -130,6 +145,24 @@ export default function LoginScreen() {
           <Text style={styles.subline}>코치님의 초대 코드로 시작하세요</Text>
         </View>
 
+        {/* 사용자 유형 세그먼트 */}
+        <View style={styles.segment}>
+          <TouchableOpacity
+            style={[styles.segBtn, userType === 'member' && styles.segBtnActive]}
+            onPress={() => handleSelectUserType('member')}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.segBtnText, userType === 'member' && styles.segBtnTextActive]}>개인 회원</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segBtn, userType === 'parent' && styles.segBtnActive]}
+            onPress={() => handleSelectUserType('parent')}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.segBtnText, userType === 'parent' && styles.segBtnTextActive]}>학부모</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.card}>
           <Text style={styles.inputLabel}>초대 코드</Text>
           <TextInput
@@ -216,4 +249,29 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     lineHeight: 18,
   },
+
+  // 사용자 유형 세그먼트
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: '#EDECEA',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 16,
+  },
+  segBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  segBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.07,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  segBtnText: { fontSize: 14, fontWeight: '600', color: '#9BA8BB' },
+  segBtnTextActive: { color: '#20242C' },
 });

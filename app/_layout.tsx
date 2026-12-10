@@ -6,6 +6,7 @@ export const unstable_settings = {
 
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { Session } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, getMyMemberRow } from '../lib/supabase';
 import { AppState, AppStateStatus, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -60,6 +61,7 @@ export default function RootLayout() {
     const inAuth = seg0 === '(auth)';
     const inOnboarding = seg0 === '(auth)' && (seg1 === 'onboarding' || seg1 === 'kids-onboarding');
     const inQrOnboarding = seg0 === 'qr-onboarding';
+    const inParent = seg0 === '(parent)';
 
     if (!session) {
       if (!inAuth && !inQrOnboarding) {
@@ -71,7 +73,7 @@ export default function RootLayout() {
     }
 
     if (!onboardingChecked) {
-      if (inOnboarding) {
+      if (inOnboarding || inParent) {
         setOnboardingChecked(true);
         setIsNavigationReady(true);
       } else {
@@ -134,6 +136,17 @@ useEffect(() => {
   async function checkOnboarding() {
     setOnboardingChecked(true);
     try {
+      // 학부모 유형이면 parent 홈으로 분기
+      const userType = await AsyncStorage.getItem('kerri_login_user_type').catch(() => null);
+      if (userType === 'parent') {
+        const curSeg0 = segmentsRef.current[0] as string | undefined;
+        if (curSeg0 !== '(parent)') {
+          router.replace('/(parent)');
+        }
+        setIsNavigationReady(true);
+        return;
+      }
+
       // Android 네트워크 지연 대비: getMyMemberRow (getUser + DB 쿼리) 8초 타임아웃
       const member = await Promise.race([
         getMyMemberRow(),
@@ -185,6 +198,7 @@ useEffect(() => {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(parent)" />
         <Stack.Screen name="qr-onboarding" />
         <Stack.Screen name="subscription" />
         <Stack.Screen name="write-review" />
