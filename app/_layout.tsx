@@ -177,6 +177,34 @@ useEffect(() => {
       const curSeg1 = segmentsRef.current[1] as string | undefined;
 
       if (!member) {
+        // member row 없음 — 학부모 계정인지 서버에서 확인 (AsyncStorage 우회 방지)
+        try {
+          const { data: { session: curSession } } = await supabase.auth.getSession();
+          if (curSession) {
+            const { data: parentProfile, error: parentErr } = await supabase
+              .from('parent_profiles')
+              .select('id, is_active')
+              .eq('user_id', curSession.user.id)
+              .maybeSingle();
+
+            if (!parentErr) {
+              if (parentProfile?.is_active) {
+                await AsyncStorage.setItem('kerri_login_user_type', 'parent').catch(() => {});
+                router.replace('/(parent)');
+                setIsNavigationReady(true);
+                return;
+              }
+              // DB 응답은 왔는데 멤버도 학부모도 아닌 계정 → 로그아웃
+              await supabase.auth.signOut().catch(() => {});
+              router.replace('/(auth)/login');
+              setIsNavigationReady(true);
+              return;
+            }
+          }
+        } catch {
+          // 네트워크 오류 — 아래 fallback
+        }
+        // parent 체크 실패(네트워크) 시 기존 흐름 유지
         if (curSeg0 === '(auth)') {
           router.replace('/(tabs)');
         }
