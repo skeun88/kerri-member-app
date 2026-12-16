@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -33,18 +33,43 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000, hiding = false, onHid
   const rotation = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
+  // 최신 onHidden 참조 유지 (stale closure 방지)
+  const onHiddenRef = useRef(onHidden);
+  useEffect(() => { onHiddenRef.current = onHidden; }, [onHidden]);
+
+  // fade-in 완료 여부 / hiding 요청 pending 여부 추적
+  const fadeInDoneRef = useRef(false);
+  const hidingRef = useRef(hiding);
+  useEffect(() => { hidingRef.current = hiding; }, [hiding]);
+
+  const startFadeOut = useCallback(() => {
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onHiddenRef.current?.();
+    });
+  }, [opacity]);
+
   useEffect(() => {
     const timer = setTimeout(() => setShowRetry(true), timeoutMs);
     return () => clearTimeout(timer);
   }, [timeoutMs]);
 
   // mount: fade-in + spinner 시작
+  // fade-in 완료 콜백에서 hiding이 pending 중이면 즉시 fade-out 시작
   useEffect(() => {
     Animated.timing(opacity, {
       toValue: 1,
       duration: 300,
       useNativeDriver: true,
-    }).start();
+    }).start(() => {
+      fadeInDoneRef.current = true;
+      if (hidingRef.current) {
+        startFadeOut();
+      }
+    });
     Animated.loop(
       Animated.timing(rotation, {
         toValue: 1,
@@ -52,19 +77,16 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000, hiding = false, onHid
         useNativeDriver: true,
       })
     ).start();
-  }, [rotation, opacity]);
+  }, [rotation, opacity, startFadeOut]);
 
-  // hiding=true → fade-out 후 onHidden 호출
+  // hiding=true → fade-in이 이미 완료된 경우에만 즉시 fade-out
+  // 미완료인 경우 위의 fade-in 완료 콜백이 처리
   useEffect(() => {
     if (!hiding) return;
-    Animated.timing(opacity, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) onHidden?.();
-    });
-  }, [hiding, opacity, onHidden]);
+    if (fadeInDoneRef.current) {
+      startFadeOut();
+    }
+  }, [hiding, startFadeOut]);
 
   const spin = rotation.interpolate({
     inputRange: [0, 1],
