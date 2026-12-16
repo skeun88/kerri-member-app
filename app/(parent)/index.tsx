@@ -1,12 +1,14 @@
 import { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, SafeAreaView,
-  Alert, ScrollView, ActivityIndicator,
+  ScrollView, ActivityIndicator, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
-import { Colors } from '../../lib/theme';
+import { Colors, Shadow } from '../../lib/theme';
+import { PARENT_TAB_BAR_SPACE } from '../../components/ParentTabBar';
 
 const TERRA = Colors.primary;
 const DARK = Colors.foreground;
@@ -20,9 +22,18 @@ interface ChildInfo {
   name: string;
   level: string | null;
   remaining_credits: number;
+  total_credits: number;
   lesson_count: number;
   last_attended_at: string | null;
   join_date: string | null;
+  photo_url: string | null;
+  coach_id: string | null;
+}
+
+interface CoachInfo {
+  display_name: string | null;
+  avatar_url: string | null;
+  center_name: string | null;
 }
 
 interface LessonRow {
@@ -32,6 +43,19 @@ interface LessonRow {
   start_time: string;
   end_time: string;
   location: string | null;
+}
+
+interface LessonReport {
+  id: string;
+  lesson_date: string;
+  summary: string | null;
+  achievements: string[] | null;
+  improvement_points: string[] | null;
+}
+
+interface StrokeLevel {
+  stroke: string;
+  level: number;
 }
 
 function formatTime(t: string) {
@@ -48,7 +72,13 @@ function formatDate(dateStr: string) {
   const mm = d.getMonth() + 1;
   const dd = d.getDate();
   const day = days[d.getDay()];
-  return `${mm}/${dd} (${day})`;
+  return `${mm}/${dd}(${day})`;
+}
+
+function formatDateShort(dateStr: string) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  return { md: `${d.getMonth() + 1}/${d.getDate()}`, day: days[d.getDay()] };
 }
 
 function getTodayStr() {
@@ -56,19 +86,42 @@ function getTodayStr() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function getWeekEndStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function levelLabel(level: string | null) {
   if (!level) return '-';
   const map: Record<string, string> = {
     beginner: '초급', intermediate: '중급', advanced: '고급',
-    '초급': '초급', '중급': '중급', '고급': '고급',
+    '초급': '초급', '중급': '중급', '고급': '고급', '입문': '입문', '선수': '선수',
   };
   return map[level] ?? level;
 }
 
+function strokeLabel(stroke: string) {
+  const map: Record<string, string> = {
+    forehand: '포핸드', backhand: '백핸드', serve: '서브',
+    volley: '발리', smash: '스매시', return: '리턴',
+  };
+  return map[stroke] ?? stroke;
+}
+
+function creditRatio(remaining: number, total: number) {
+  if (!total || total <= 0) return 0;
+  return Math.min(remaining / total, 1);
+}
+
 export default function ParentHome() {
+  const router = useRouter();
   const [child, setChild] = useState<ChildInfo | null>(null);
-  const [upcoming, setUpcoming] = useState<LessonRow[]>([]);
-  const [recent, setRecent] = useState<LessonRow[]>([]);
+  const [coach, setCoach] = useState<CoachInfo | null>(null);
+  const [todayLesson, setTodayLesson] = useState<LessonRow | null>(null);
+  const [weekLessons, setWeekLessons] = useState<LessonRow[]>([]);
+  const [recentReport, setRecentReport] = useState<LessonReport | null>(null);
+  const [strokeLevels, setStrokeLevels] = useState<StrokeLevel[]>([]);
   const [loading, setLoading] = useState(true);
   const [noChild, setNoChild] = useState(false);
 
@@ -79,7 +132,6 @@ export default function ParentHome() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
-      // 학부모 프로필 → 자녀 member_id
       const { data: profile } = await supabase
         .from('parent_profiles')
         .select('member_id, is_active')
@@ -94,41 +146,60 @@ export default function ParentHome() {
 
       const memberId = profile.member_id;
 
-      // 자녀 기본 정보
       const { data: memberRow } = await supabase
         .from('members')
-        .select('name, level, remaining_credits, lesson_count, last_attended_at, join_date')
+        .select('name, level, remaining_credits, total_credits, lesson_count, last_attended_at, join_date, photo_url, coach_id')
         .eq('id', memberId)
         .maybeSingle();
 
-      setChild(memberRow ?? null);
       if (!memberRow) { setNoChild(true); setLoading(false); return; }
+      setChild(memberRow as ChildInfo);
+
+      // 코치 정보
+      if (memberRow.coach_id) {
+        const { data: coachRow } = await supabase
+          .from('coach_profiles')
+          .select('display_name, avatar_url, center_name')
+          .eq('coach_id', memberRow.coach_id)
+          .maybeSingle();
+        setCoach(coachRow ?? null);
+      }
 
       const today = getTodayStr();
+      const weekEnd = getWeekEndStr();
 
-      // 다음 레슨 (오늘 이후 최대 5개)
-      const { data: upcomingData } = await supabase
+      // 이번 주 레슨
+      const { data: weekData } = await supabase
         .from('lessons')
-        .select(`id, title, date, start_time, end_time, location, lesson_members!inner(member_id)`)
+        .select('id, title, date, start_time, end_time, location, lesson_members!inner(member_id)')
         .gte('date', today)
+        .lte('date', weekEnd)
         .eq('lesson_members.member_id', memberId)
         .order('date')
         .order('start_time')
-        .limit(5);
+        .limit(10);
 
-      setUpcoming((upcomingData ?? []).map(({ lesson_members: _, ...l }) => l as LessonRow));
+      const weekRows = (weekData ?? []).map(({ lesson_members: _, ...l }) => l as LessonRow);
+      setWeekLessons(weekRows);
+      setTodayLesson(weekRows.find(l => l.date === today) ?? null);
 
-      // 최근 레슨 (오늘 이전 최대 5개)
-      const { data: recentData } = await supabase
-        .from('lessons')
-        .select(`id, title, date, start_time, end_time, location, lesson_members!inner(member_id)`)
-        .lt('date', today)
-        .eq('lesson_members.member_id', memberId)
-        .order('date', { ascending: false })
-        .order('start_time', { ascending: false })
-        .limit(5);
+      // 최근 레슨 리포트
+      const { data: reportData } = await supabase
+        .from('member_lesson_reports')
+        .select('id, lesson_date, summary, achievements, improvement_points')
+        .eq('member_id', memberId)
+        .order('lesson_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      setRecentReport(reportData ?? null);
 
-      setRecent((recentData ?? []).map(({ lesson_members: _, ...l }) => l as LessonRow));
+      // 스트로크 레벨
+      const { data: strokeData } = await supabase
+        .from('member_stroke_levels')
+        .select('stroke, level')
+        .eq('member_id', memberId);
+      setStrokeLevels((strokeData ?? []) as StrokeLevel[]);
+
     } catch {
       // silent
     } finally {
@@ -138,126 +209,307 @@ export default function ParentHome() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  async function handleSignOut() {
-    Alert.alert('로그아웃', '학부모 계정에서 로그아웃할까요?', [
-      { text: '취소', style: 'cancel' },
-      { text: '로그아웃', style: 'destructive', onPress: () => supabase.auth.signOut() },
-    ]);
-  }
-
-  function ChildCard() {
-    if (!child) return null;
+  if (loading) {
     return (
-      <View style={styles.childCard}>
-        <View style={styles.childCardHeader}>
-          <View style={styles.childAvatar}>
-            <Ionicons name="person" size={28} color={TERRA} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.childName}>{child.name}</Text>
-            <View style={styles.levelBadge}>
-              <Text style={styles.levelText}>{levelLabel(child.level)}</Text>
-            </View>
-          </View>
-        </View>
-        <View style={styles.statsRow}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{child.remaining_credits ?? 0}</Text>
-            <Text style={styles.statLabel}>잔여 크레딧</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{child.lesson_count ?? 0}</Text>
-            <Text style={styles.statLabel}>총 레슨</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {child.last_attended_at ? formatDate(child.last_attended_at) : '-'}
-            </Text>
-            <Text style={styles.statLabel}>최근 출석</Text>
-          </View>
-        </View>
-      </View>
+      <SafeAreaView style={styles.root}>
+        <Header />
+        <View style={styles.center}><ActivityIndicator color={TERRA} /></View>
+      </SafeAreaView>
     );
   }
 
-  function LessonItem({ lesson, past }: { lesson: LessonRow; past?: boolean }) {
+  if (noChild) {
     return (
-      <View style={[styles.lessonRow, past && styles.lessonRowPast]}>
-        <View style={styles.lessonDateCol}>
-          <Text style={[styles.lessonDate, past && styles.lessonDatePast]}>{formatDate(lesson.date)}</Text>
-          <Text style={[styles.lessonTime, past && styles.lessonTimePast]}>
-            {formatTime(lesson.start_time)}
-          </Text>
+      <SafeAreaView style={styles.root}>
+        <Header />
+        <View style={styles.center}>
+          <View style={styles.emptyIconWrap}>
+            <Ionicons name="person-add-outline" size={36} color={TERRA} />
+          </View>
+          <Text style={styles.emptyTitle}>자녀 연결 준비 중</Text>
+          <Text style={styles.emptyDesc}>코치님이 초대 코드를 발급하면{'\n'}자녀 정보를 볼 수 있어요.</Text>
         </View>
-        <View style={styles.lessonDivider} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.lessonTitle, past && styles.lessonTitlePast]} numberOfLines={1}>
-            {lesson.title || '레슨'}
-          </Text>
-          {lesson.location ? (
-            <Text style={styles.lessonLoc} numberOfLines={1}>
-              <Ionicons name="location-outline" size={11} color={GRAY} /> {lesson.location}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.root}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.wordmark}>KERRI</Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>학부모</Text>
-          </View>
+      <Header onNotification={() => router.push('/notifications')} />
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: PARENT_TAB_BAR_SPACE + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 자녀 프로필 카드 */}
+        <ChildProfileCard child={child!} coach={coach} />
+
+        {/* 오늘의 수업 */}
+        <SectionLabel title="오늘의 수업" />
+        <TodayLessonCard lesson={todayLesson} />
+
+        {/* 주간 수업 일정 */}
+        <SectionLabel title="이번 주 일정" />
+        <WeekScheduleCard lessons={weekLessons} today={getTodayStr()} />
+
+        {/* 최근 레슨 리포트 */}
+        <SectionLabel title="최근 레슨 리포트" />
+        <RecentReportCard report={recentReport} />
+
+        {/* 자녀 성장 기록 */}
+        {strokeLevels.length > 0 && (
+          <>
+            <SectionLabel title="스트로크 성장 기록" />
+            <GrowthCard strokes={strokeLevels} />
+          </>
+        )}
+
+        {/* 수강 현황 */}
+        <SectionLabel title="수강 현황" />
+        <EnrollmentCard child={child!} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Header({ onNotification }: { onNotification?: () => void }) {
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerLeft}>
+        <Text style={styles.wordmark}>KERRI</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>학부모</Text>
         </View>
-        <TouchableOpacity onPress={handleSignOut} style={styles.logoutBtn}>
-          <Ionicons name="log-out-outline" size={22} color={GRAY} />
+      </View>
+      {onNotification ? (
+        <TouchableOpacity onPress={onNotification} style={styles.iconBtn}>
+          <Ionicons name="notifications-outline" size={22} color={GRAY} />
         </TouchableOpacity>
+      ) : (
+        <View style={styles.iconBtn} />
+      )}
+    </View>
+  );
+}
+
+function SectionLabel({ title }: { title: string }) {
+  return <Text style={styles.sectionLabel}>{title}</Text>;
+}
+
+function ChildProfileCard({ child, coach }: { child: ChildInfo; coach: CoachInfo | null }) {
+  return (
+    <View style={[styles.card, styles.profileCard]}>
+      {/* 아바타 */}
+      <View style={styles.profileLeft}>
+        {child.photo_url ? (
+          <Image source={{ uri: child.photo_url }} style={styles.avatar} />
+        ) : (
+          <View style={styles.avatarPlaceholder}>
+            <Ionicons name="person" size={28} color={TERRA} />
+          </View>
+        )}
+        {/* 레벨 뱃지 */}
+        <View style={styles.levelBadge}>
+          <Text style={styles.levelBadgeText}>{levelLabel(child.level)}</Text>
+        </View>
       </View>
 
-      {loading ? (
-        <View style={styles.center}><ActivityIndicator color={TERRA} /></View>
-      ) : noChild ? (
-        <View style={styles.center}>
-          <Ionicons name="person-add-outline" size={48} color={GRAY} style={{ marginBottom: 16 }} />
-          <Text style={styles.emptyTitle}>자녀 연결 준비 중</Text>
-          <Text style={styles.emptyDesc}>코치님이 초대 코드를 발급하면{'\n'}자녀 정보를 볼 수 있어요.</Text>
+      {/* 이름 + 코치 */}
+      <View style={styles.profileRight}>
+        <Text style={styles.childName}>{child.name}</Text>
+        <View style={styles.coachRow}>
+          {coach?.avatar_url ? (
+            <Image source={{ uri: coach.avatar_url }} style={styles.coachAvatar} />
+          ) : (
+            <View style={styles.coachAvatarPlaceholder}>
+              <Ionicons name="person" size={10} color={GRAY} />
+            </View>
+          )}
+          <Text style={styles.coachName}>
+            {coach?.display_name ? `${coach.display_name} 코치` : '담당 코치'}
+            {coach?.center_name ? ` · ${coach.center_name}` : ''}
+          </Text>
         </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <ChildCard />
+        <View style={styles.joinRow}>
+          <Ionicons name="calendar-outline" size={12} color={GRAY} />
+          <Text style={styles.joinText}>
+            {child.join_date ? `${formatDate(child.join_date)} 등록` : '수강 중'}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
-          {/* 다음 레슨 */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>다음 레슨</Text>
-            {upcoming.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyCardText}>예정된 레슨이 없어요</Text>
-              </View>
-            ) : (
-              <View style={styles.lessonList}>
-                {upcoming.map(l => <LessonItem key={l.id} lesson={l} />)}
+function TodayLessonCard({ lesson }: { lesson: LessonRow | null }) {
+  if (!lesson) {
+    return (
+      <View style={[styles.card, styles.emptyInnerCard]}>
+        <Ionicons name="calendar-outline" size={28} color={Colors.placeholder} />
+        <Text style={styles.emptyInnerText}>오늘 예정된 수업이 없어요</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.card, styles.todayCard]}>
+      <View style={styles.todayBadge}>
+        <Text style={styles.todayBadgeText}>TODAY</Text>
+      </View>
+      <Text style={styles.todayTitle}>{lesson.title || '레슨'}</Text>
+      <View style={styles.todayMeta}>
+        <Ionicons name="time-outline" size={14} color={TERRA} />
+        <Text style={styles.todayMetaText}>
+          {formatTime(lesson.start_time)} – {formatTime(lesson.end_time)}
+        </Text>
+      </View>
+      {lesson.location ? (
+        <View style={styles.todayMeta}>
+          <Ionicons name="location-outline" size={14} color={TERRA} />
+          <Text style={styles.todayMetaText}>{lesson.location}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function WeekScheduleCard({ lessons, today }: { lessons: LessonRow[]; today: string }) {
+  if (lessons.length === 0) {
+    return (
+      <View style={[styles.card, styles.emptyInnerCard]}>
+        <Text style={styles.emptyInnerText}>이번 주 예정된 수업이 없어요</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.card}>
+      {lessons.map((l, idx) => {
+        const isToday = l.date === today;
+        const { md, day } = formatDateShort(l.date);
+        return (
+          <View
+            key={l.id}
+            style={[
+              styles.weekRow,
+              idx < lessons.length - 1 && styles.weekRowBorder,
+              isToday && styles.weekRowToday,
+            ]}
+          >
+            <View style={[styles.weekDateBox, isToday && styles.weekDateBoxActive]}>
+              <Text style={[styles.weekMd, isToday && styles.weekMdActive]}>{md}</Text>
+              <Text style={[styles.weekDay, isToday && styles.weekDayActive]}>{day}</Text>
+            </View>
+            <View style={styles.weekDivider} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.weekLessonTitle, isToday && styles.weekLessonTitleActive]} numberOfLines={1}>
+                {l.title || '레슨'}
+              </Text>
+              <Text style={styles.weekTime}>{formatTime(l.start_time)}</Text>
+            </View>
+            {isToday && (
+              <View style={styles.todayDot}>
+                <Text style={styles.todayDotText}>오늘</Text>
               </View>
             )}
           </View>
+        );
+      })}
+    </View>
+  );
+}
 
-          {/* 최근 레슨 */}
-          {recent.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>최근 레슨</Text>
-              <View style={styles.lessonList}>
-                {recent.map(l => <LessonItem key={l.id} lesson={l} past />)}
-              </View>
-            </View>
-          )}
-        </ScrollView>
+function RecentReportCard({ report }: { report: LessonReport | null }) {
+  if (!report) {
+    return (
+      <View style={[styles.card, styles.emptyInnerCard]}>
+        <Ionicons name="document-text-outline" size={28} color={Colors.placeholder} />
+        <Text style={styles.emptyInnerText}>아직 레슨 리포트가 없어요</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.card}>
+      <View style={styles.reportHeader}>
+        <Ionicons name="document-text-outline" size={16} color={TERRA} />
+        <Text style={styles.reportDate}>{formatDate(report.lesson_date)} 리포트</Text>
+      </View>
+      {report.summary ? (
+        <Text style={styles.reportSummary} numberOfLines={3}>{report.summary}</Text>
+      ) : null}
+      {(report.achievements ?? []).length > 0 && (
+        <View style={styles.reportSection}>
+          <Text style={styles.reportSectionTitle}>✓ 잘한 점</Text>
+          {(report.achievements ?? []).slice(0, 2).map((a, i) => (
+            <Text key={i} style={styles.reportItem} numberOfLines={2}>· {a}</Text>
+          ))}
+        </View>
       )}
-    </SafeAreaView>
+      {(report.improvement_points ?? []).length > 0 && (
+        <View style={styles.reportSection}>
+          <Text style={styles.reportSectionTitle}>↑ 개선 포인트</Text>
+          {(report.improvement_points ?? []).slice(0, 2).map((p, i) => (
+            <Text key={i} style={styles.reportItem} numberOfLines={2}>· {p}</Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function GrowthCard({ strokes }: { strokes: StrokeLevel[] }) {
+  const max = 10;
+  return (
+    <View style={styles.card}>
+      {strokes.map((s) => (
+        <View key={s.stroke} style={styles.strokeRow}>
+          <Text style={styles.strokeLabel}>{strokeLabel(s.stroke)}</Text>
+          <View style={styles.strokeBarTrack}>
+            <View style={[styles.strokeBarFill, { width: `${(s.level / max) * 100}%` }]} />
+          </View>
+          <Text style={styles.strokeValue}>{s.level}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function EnrollmentCard({ child }: { child: ChildInfo }) {
+  const remaining = child.remaining_credits ?? 0;
+  const total = child.total_credits ?? 0;
+  const ratio = creditRatio(remaining, total);
+  const pct = Math.round(ratio * 100);
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.enrollRow}>
+        <View style={styles.enrollStat}>
+          <Text style={styles.enrollStatValue}>{remaining}</Text>
+          <Text style={styles.enrollStatLabel}>잔여 크레딧</Text>
+        </View>
+        <View style={styles.enrollStatDivider} />
+        <View style={styles.enrollStat}>
+          <Text style={styles.enrollStatValue}>{total}</Text>
+          <Text style={styles.enrollStatLabel}>총 크레딧</Text>
+        </View>
+        <View style={styles.enrollStatDivider} />
+        <View style={styles.enrollStat}>
+          <Text style={styles.enrollStatValue}>{child.lesson_count ?? 0}</Text>
+          <Text style={styles.enrollStatLabel}>누적 레슨</Text>
+        </View>
+      </View>
+      {total > 0 && (
+        <View style={styles.creditBarWrap}>
+          <View style={styles.creditBarTrack}>
+            <View style={[styles.creditBarFill, { width: `${pct}%` }]} />
+          </View>
+          <Text style={styles.creditBarLabel}>남은 크레딧 {pct}%</Text>
+        </View>
+      )}
+      {remaining <= 3 && remaining > 0 && (
+        <View style={styles.lowCreditAlert}>
+          <Ionicons name="alert-circle-outline" size={14} color="#E06B2B" />
+          <Text style={styles.lowCreditText}>크레딧이 얼마 남지 않았어요. 코치에게 문의해 보세요.</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -272,66 +524,118 @@ const styles = StyleSheet.create({
   wordmark: { fontSize: 15, fontWeight: '800', color: TERRA, letterSpacing: 2 },
   badge: { backgroundColor: LIGHT, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontSize: 11, fontWeight: '600', color: TERRA },
-  logoutBtn: { padding: 8 },
+  iconBtn: { padding: 8 },
 
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 48 },
+  scroll: { paddingHorizontal: 16, paddingTop: 20 },
 
-  childCard: {
-    backgroundColor: CARD,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 3,
+  sectionLabel: {
+    fontSize: 12, fontWeight: '700', color: GRAY,
+    letterSpacing: 0.6, marginBottom: 10, marginTop: 24, marginLeft: 2,
   },
-  childCardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 14 },
-  childAvatar: {
-    width: 56, height: 56, borderRadius: 28,
+
+  card: {
+    backgroundColor: CARD, borderRadius: 16, padding: 16, marginBottom: 4,
+    ...Shadow.md,
+  },
+
+  // child profile card
+  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  profileLeft: { alignItems: 'center', gap: 6 },
+  avatar: { width: 68, height: 68, borderRadius: 34 },
+  avatarPlaceholder: {
+    width: 68, height: 68, borderRadius: 34,
     backgroundColor: LIGHT, alignItems: 'center', justifyContent: 'center',
   },
-  childName: { fontSize: 20, fontWeight: '700', color: DARK, marginBottom: 6 },
-  levelBadge: { backgroundColor: LIGHT, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' },
-  levelText: { fontSize: 12, fontWeight: '600', color: TERRA },
-  statsRow: { flexDirection: 'row', alignItems: 'center' },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { fontSize: 16, fontWeight: '700', color: DARK, marginBottom: 2 },
-  statLabel: { fontSize: 11, color: GRAY },
-  statDivider: { width: 1, height: 32, backgroundColor: BORDER },
-
-  section: { marginBottom: 28 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: GRAY, letterSpacing: 0.5, marginBottom: 12 },
-
-  lessonList: {
-    backgroundColor: CARD, borderRadius: 14, overflow: 'hidden',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
+  levelBadge: {
+    backgroundColor: TERRA, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2,
   },
-  lessonRow: {
-    flexDirection: 'row', alignItems: 'center', paddingVertical: 14,
-    paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: BORDER,
-    gap: 12,
+  levelBadgeText: { fontSize: 11, fontWeight: '700', color: '#fff' },
+  profileRight: { flex: 1, gap: 6 },
+  childName: { fontSize: 22, fontWeight: '800', color: DARK },
+  coachRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  coachAvatar: { width: 20, height: 20, borderRadius: 10 },
+  coachAvatarPlaceholder: {
+    width: 20, height: 20, borderRadius: 10,
+    backgroundColor: Colors.mutedBg, alignItems: 'center', justifyContent: 'center',
   },
-  lessonRowPast: { opacity: 0.7 },
-  lessonDateCol: { minWidth: 70, alignItems: 'flex-start' },
-  lessonDate: { fontSize: 12, fontWeight: '600', color: TERRA, marginBottom: 2 },
-  lessonDatePast: { color: GRAY },
-  lessonTime: { fontSize: 11, color: TERRA },
-  lessonTimePast: { color: GRAY },
-  lessonDivider: { width: 1, height: 32, backgroundColor: BORDER },
-  lessonTitle: { fontSize: 14, fontWeight: '600', color: DARK, marginBottom: 2 },
-  lessonTitlePast: { color: GRAY },
-  lessonLoc: { fontSize: 12, color: GRAY },
+  coachName: { fontSize: 13, color: GRAY, fontWeight: '500' },
+  joinRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  joinText: { fontSize: 12, color: GRAY },
 
-  emptyCard: {
-    backgroundColor: CARD, borderRadius: 14, padding: 20,
-    alignItems: 'center', borderWidth: 1, borderColor: BORDER, borderStyle: 'dashed',
+  // today lesson card
+  todayCard: { backgroundColor: '#FBF0EB', borderWidth: 1, borderColor: '#F0D5C8' },
+  todayBadge: {
+    alignSelf: 'flex-start', backgroundColor: TERRA,
+    borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 10,
   },
-  emptyCardText: { fontSize: 14, color: GRAY },
+  todayBadgeText: { fontSize: 10, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+  todayTitle: { fontSize: 18, fontWeight: '700', color: DARK, marginBottom: 10 },
+  todayMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  todayMetaText: { fontSize: 14, color: '#7A4A35', fontWeight: '500' },
 
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 80 },
-  emptyTitle: { fontSize: 16, fontWeight: '600', color: DARK, marginBottom: 8, textAlign: 'center' },
+  // empty inner
+  emptyInnerCard: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 28 },
+  emptyInnerText: { fontSize: 14, color: Colors.placeholder },
+
+  // week schedule
+  weekRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12,
+  },
+  weekRowBorder: { borderBottomWidth: 1, borderBottomColor: BORDER },
+  weekRowToday: { backgroundColor: '#FBF0EB', marginHorizontal: -16, paddingHorizontal: 16, borderRadius: 10 },
+  weekDateBox: { width: 44, alignItems: 'center' },
+  weekDateBoxActive: {},
+  weekMd: { fontSize: 13, fontWeight: '700', color: DARK },
+  weekMdActive: { color: TERRA },
+  weekDay: { fontSize: 11, color: GRAY },
+  weekDayActive: { color: TERRA },
+  weekDivider: { width: 1, height: 32, backgroundColor: BORDER },
+  weekLessonTitle: { fontSize: 14, fontWeight: '600', color: DARK },
+  weekLessonTitleActive: { color: TERRA },
+  weekTime: { fontSize: 12, color: GRAY, marginTop: 2 },
+  todayDot: {
+    backgroundColor: TERRA, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2,
+  },
+  todayDotText: { fontSize: 10, fontWeight: '700', color: '#fff' },
+
+  // report
+  reportHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  reportDate: { fontSize: 13, fontWeight: '700', color: TERRA },
+  reportSummary: { fontSize: 14, color: DARK, lineHeight: 20, marginBottom: 10 },
+  reportSection: { marginTop: 8 },
+  reportSectionTitle: { fontSize: 12, fontWeight: '700', color: GRAY, marginBottom: 4 },
+  reportItem: { fontSize: 13, color: DARK, lineHeight: 20 },
+
+  // growth
+  strokeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  strokeLabel: { fontSize: 13, fontWeight: '600', color: DARK, width: 52 },
+  strokeBarTrack: {
+    flex: 1, height: 8, backgroundColor: LIGHT, borderRadius: 4, overflow: 'hidden',
+  },
+  strokeBarFill: { height: '100%', backgroundColor: TERRA, borderRadius: 4 },
+  strokeValue: { fontSize: 12, fontWeight: '700', color: TERRA, width: 20, textAlign: 'right' },
+
+  // enrollment
+  enrollRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  enrollStat: { flex: 1, alignItems: 'center' },
+  enrollStatValue: { fontSize: 20, fontWeight: '800', color: DARK, marginBottom: 2 },
+  enrollStatLabel: { fontSize: 11, color: GRAY },
+  enrollStatDivider: { width: 1, height: 36, backgroundColor: BORDER },
+  creditBarWrap: { gap: 6 },
+  creditBarTrack: { height: 8, backgroundColor: LIGHT, borderRadius: 4, overflow: 'hidden' },
+  creditBarFill: { height: '100%', backgroundColor: TERRA, borderRadius: 4 },
+  creditBarLabel: { fontSize: 12, color: GRAY, textAlign: 'right' },
+  lowCreditAlert: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 6,
+    backgroundColor: '#FFF5EE', borderRadius: 10, padding: 10, marginTop: 10,
+  },
+  lowCreditText: { fontSize: 12, color: '#B05A25', flex: 1, lineHeight: 18 },
+
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
+  emptyIconWrap: {
+    width: 72, height: 72, borderRadius: 36,
+    backgroundColor: LIGHT, alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: DARK, marginBottom: 8, textAlign: 'center' },
   emptyDesc: { fontSize: 14, color: GRAY, textAlign: 'center', lineHeight: 20 },
 });

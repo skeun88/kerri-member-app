@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  View, Text, Pressable, Animated, StyleSheet, Platform,
+  useWindowDimensions, Keyboard, AccessibilityInfo,
+} from 'react-native';
+import { BlurView } from 'expo-blur';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+
+const MARGIN_H = 16;
+const BOTTOM_GAP = 0;
+const RADIUS = 32;
+const GLASS_BG = 'rgba(255,255,255,0.76)';
+const GLASS_BG_OPAQUE = 'rgba(252,248,244,0.98)';
+const BORDER_HL = 'rgba(255,255,255,0.65)';
+const ACTIVE = '#C0755A';
+const INACTIVE = '#8C8782';
+const CAPSULE_BG = 'rgba(192,117,90,0.12)';
+const CAPSULE_INSET_V = 6;
+const ANIM_MS = 200;
+
+export const PARENT_TAB_BAR_SPACE = 70 + BOTTOM_GAP;
+
+type TabDef = {
+  name: string;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  iconOutline: keyof typeof Ionicons.glyphMap;
+};
+
+const TABS: TabDef[] = [
+  { name: 'index',    label: '홈',      icon: 'home',           iconOutline: 'home-outline' },
+  { name: 'schedule', label: '일정',    icon: 'calendar',       iconOutline: 'calendar-outline' },
+  { name: 'growth',   label: '성장기록', icon: 'stats-chart',    iconOutline: 'stats-chart-outline' },
+  { name: 'profile',  label: '마이',    icon: 'person',         iconOutline: 'person-outline' },
+];
+
+export default function ParentTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  const isSmall = width <= 390;
+  const barHeight = isSmall ? 58 : 70;
+  const iconSize = isSmall ? 20 : 24;
+  const labelSize = isSmall ? 10 : 11.5;
+  const bottomPad = Platform.OS === 'android'
+    ? Math.max(insets.bottom, 16)
+    : insets.bottom;
+
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+  const [keyboardUp, setKeyboardUp] = useState(false);
+
+  const activeRouteName = state.routes[state.index]?.name;
+  const activeIndex = Math.max(0, TABS.findIndex(t => t.name === activeRouteName));
+
+  const innerWidth = width - MARGIN_H * 2;
+  const tabWidth = innerWidth / TABS.length;
+  const translateX = useRef(new Animated.Value(activeIndex * tabWidth)).current;
+  const prevTabWidthRef = useRef(tabWidth);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(v => mounted && setReduceMotion(v));
+    const rm = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    const rt = (AccessibilityInfo as any).isReduceTransparencyEnabled?.();
+    if (rt?.then) rt.then((v: boolean) => mounted && setReduceTransparency(v));
+    const rtSub = (AccessibilityInfo as any).addEventListener?.('reduceTransparencyChanged', setReduceTransparency);
+    return () => { mounted = false; rm?.remove?.(); rtSub?.remove?.(); };
+  }, []);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, () => setKeyboardUp(true));
+    const hide = Keyboard.addListener(hideEvt, () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  useEffect(() => {
+    const target = activeIndex * tabWidth;
+    const widthChanged = prevTabWidthRef.current !== tabWidth;
+    prevTabWidthRef.current = tabWidth;
+    if (reduceMotion || widthChanged) { translateX.setValue(target); return; }
+    Animated.timing(translateX, {
+      toValue: target,
+      duration: ANIM_MS,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, tabWidth, reduceMotion]);
+
+  if (keyboardUp) return null;
+
+  const barContent = (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.capsule,
+          {
+            width: tabWidth - 12,
+            top: CAPSULE_INSET_V,
+            bottom: CAPSULE_INSET_V,
+            transform: [{ translateX }],
+            left: 6,
+          },
+        ]}
+      />
+      {TABS.map((tab) => {
+        const route = state.routes.find(r => r.name === tab.name);
+        if (!route) return null;
+        const focused = activeRouteName === tab.name;
+        const color = focused ? ACTIVE : INACTIVE;
+
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigation.navigate(route.name as never);
+        };
+        const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
+
+        return (
+          <Pressable
+            key={tab.name}
+            onPress={onPress}
+            onLongPress={onLongPress}
+            style={styles.tab}
+            hitSlop={{ top: 8, bottom: 8 }}
+            accessibilityRole="button"
+            accessibilityState={focused ? { selected: true } : {}}
+            accessibilityLabel={tab.label}
+          >
+            <Ionicons name={focused ? tab.icon : tab.iconOutline} size={iconSize} color={color} />
+            <Text style={[styles.label, { color, fontSize: labelSize }]} numberOfLines={1}>{tab.label}</Text>
+          </Pressable>
+        );
+      })}
+    </>
+  );
+
+  return (
+    <View
+      style={[styles.wrap, { paddingBottom: bottomPad + BOTTOM_GAP }]}
+      pointerEvents="box-none"
+    >
+      {Platform.OS === 'ios' && !reduceTransparency ? (
+        <BlurView intensity={60} tint="light" style={[styles.bar, { height: barHeight }]}>
+          {barContent}
+        </BlurView>
+      ) : (
+        <View style={[styles.bar, { height: barHeight, backgroundColor: reduceTransparency ? GLASS_BG_OPAQUE : GLASS_BG }]}>
+          {barContent}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    left: MARGIN_H,
+    right: MARGIN_H,
+    bottom: 0,
+  },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS,
+    borderWidth: 1,
+    borderColor: BORDER_HL,
+    overflow: 'hidden',
+    shadowColor: '#3E2B22',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  capsule: {
+    position: 'absolute',
+    borderRadius: 999,
+    backgroundColor: CAPSULE_BG,
+  },
+  tab: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 44,
+  },
+  label: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+});
