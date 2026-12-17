@@ -97,6 +97,21 @@ useEffect(() => {
     return () => sub.remove();
   }, [session]);
 
+  // 포그라운드 복귀 시 로딩 화면 재표시 + 세션 재확인
+  // showLoading은 첫 로딩 완료 후 false가 되어 JS 상태로 유지됨 — 복귀 시 명시적으로 리셋 필요
+  useEffect(() => {
+    let prevState = AppState.currentState;
+    const handleForeground = (nextState: AppStateStatus) => {
+      if (nextState === 'active' && prevState !== 'active') {
+        setShowLoading(true);
+        initSession();
+      }
+      prevState = nextState;
+    };
+    const sub = AppState.addEventListener('change', handleForeground);
+    return () => sub.remove();
+  }, [initSession]);
+
   // 푸시 알림 탭 → 화면 이동 (앱이 백그라운드/종료 상태에서 열릴 때)
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
