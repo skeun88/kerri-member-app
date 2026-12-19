@@ -30,7 +30,7 @@ const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
 const DIVIDER = '#E8EBEF';
 
-type MainTab = 'schedule' | 'makeup' | 'payment' | 'report';
+type MainTab = 'schedule' | 'group' | 'makeup' | 'payment' | 'report';
 type LessonAttendanceStatus = 'scheduled' | 'attended' | 'absent' | 'cancelled' | 'pending';
 
 const ATTENDANCE_STATUS_CONFIG: Record<LessonAttendanceStatus, { bg: string; text: string; label: string; dotColor: string }> = {
@@ -106,9 +106,210 @@ interface LessonRequest {
   id: string; requested_date: string; start_time: string; end_time: string; status: string; message?: string; reject_message?: string | null;
 }
 
+type LevelGroup = 'all' | 'beginner' | 'intermediate' | 'advanced';
+const LEVEL_GROUP_CONFIG: Record<string, { label: string; desc: string; color: string }> = {
+  beginner:    { label: '초급', desc: 'NTRP 2.0 이하', color: '#4CAF50' },
+  intermediate:{ label: '중급', desc: 'NTRP 2.5~3.0', color: '#FF9800' },
+  advanced:    { label: '고급', desc: 'NTRP 3.5 이상', color: '#9C27B0' },
+};
+
+interface GroupSlot {
+  id: string; date: string; start_time: string; end_time: string;
+  title: string | null; level_group: string; max_capacity: number;
+  location: string | null; notes: string | null; status: string;
+  booking_count: number; my_booking_id: string | null;
+}
+
 interface MemberReport {
   lesson_date: string;
   improvement_points: string[] | null;
+}
+
+function GroupSlotCard({ slot, isBooked, booking, onBook, onCancel }: {
+  slot: GroupSlot; isBooked: boolean; booking: string | null;
+  onBook: () => void; onCancel: () => void;
+}) {
+  const cfg = LEVEL_GROUP_CONFIG[slot.level_group] ?? { label: slot.level_group, desc: '', color: TERRA };
+  const isFull = slot.status === 'full' && !isBooked;
+  const dateLabel = new Date(slot.date + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', weekday: 'short' });
+  const isProcessing = booking === slot.id;
+  const spotsLeft = slot.max_capacity - slot.booking_count;
+
+  return (
+    <View style={[s.upcomingCard, { borderLeftColor: cfg.color, borderLeftWidth: 4 }]}>
+      <View style={s.upcomingInfo}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+          <View style={[s.statusBadge, { backgroundColor: cfg.color + '20' }]}>
+            <Text style={[s.statusBadgeText, { color: cfg.color }]}>{cfg.label}</Text>
+          </View>
+          <Text style={{ fontSize: 11, color: TEXT_MUTED }}>{cfg.desc}</Text>
+          {isBooked && <View style={[s.statusBadge, { backgroundColor: '#E8F5E9' }]}><Text style={[s.statusBadgeText, { color: '#2E7D32' }]}>예약 완료</Text></View>}
+        </View>
+        <Text style={s.upcomingTitle}>{dateLabel} · {slot.start_time.slice(0,5)} ~ {slot.end_time.slice(0,5)}</Text>
+        {slot.title ? <Text style={{ fontSize: 14, fontWeight: '600', color: TEXT_PRIMARY, marginTop: 2 }}>{slot.title}</Text> : null}
+        {slot.location ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+            <Ionicons name="location-outline" size={12} color={TEXT_MUTED} />
+            <Text style={s.upcomingDate}>{slot.location}</Text>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+          <Ionicons name="people-outline" size={14} color={isFull ? '#EF4444' : TERRA} />
+          <Text style={{ fontSize: 13, color: isFull ? '#EF4444' : TERRA, fontWeight: '700' }}>
+            {slot.booking_count}/{slot.max_capacity}명
+            {!isBooked && !isFull ? ` · ${spotsLeft}자리 남음` : ''}
+            {isFull ? ' · 마감' : ''}
+          </Text>
+        </View>
+      </View>
+      {isBooked ? (
+        <TouchableOpacity
+          style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.md, backgroundColor: '#F5F5F5', opacity: isProcessing ? 0.5 : 1 }}
+          disabled={isProcessing}
+          onPress={onCancel}
+        >
+          {isProcessing
+            ? <ActivityIndicator size="small" color="#9E9E9E" />
+            : <Text style={{ fontSize: 12, fontWeight: '600', color: '#9E9E9E' }}>취소</Text>}
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.md, backgroundColor: isFull ? '#F0F0F0' : TERRA, opacity: (isProcessing || isFull) ? 0.7 : 1 }}
+          disabled={isProcessing || isFull}
+          onPress={onBook}
+        >
+          {isProcessing
+            ? <ActivityIndicator size="small" color="#fff" />
+            : <Text style={{ fontSize: 13, fontWeight: '700', color: isFull ? TEXT_MUTED : '#fff' }}>{isFull ? '마감' : '예약'}</Text>}
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+function GroupLessonTab({ memberId, coachId }: { memberId: string | null; coachId: string | null }) {
+  const [levelFilter, setLevelFilter] = useState<LevelGroup>('all');
+  const [slots, setSlots] = useState<GroupSlot[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [booking, setBooking] = useState<string | null>(null);
+  const todayStr = todayKST();
+
+  useEffect(() => {
+    if (!coachId || !memberId) return;
+    loadSlots();
+  }, [coachId, memberId]);
+
+  async function loadSlots() {
+    if (!coachId || !memberId) return;
+    setLoading(true);
+    const { data: slotsData } = await supabase
+      .from('group_lesson_slots')
+      .select('*')
+      .eq('coach_id', coachId)
+      .gte('date', todayStr)
+      .neq('status', 'cancelled')
+      .order('date', { ascending: true })
+      .order('start_time', { ascending: true });
+    if (!slotsData) { setLoading(false); return; }
+    const slotIds = slotsData.map((s: any) => s.id);
+    const { data: bookingsData } = slotIds.length > 0
+      ? await supabase.from('group_lesson_bookings').select('slot_id, id, member_id').in('slot_id', slotIds).eq('status', 'confirmed')
+      : { data: [] };
+    const countMap: Record<string, number> = {};
+    const myMap: Record<string, string> = {};
+    (bookingsData ?? []).forEach((b: any) => {
+      countMap[b.slot_id] = (countMap[b.slot_id] ?? 0) + 1;
+      if (b.member_id === memberId) myMap[b.slot_id] = b.id;
+    });
+    setSlots(slotsData.map((s: any) => ({ ...s, booking_count: countMap[s.id] ?? 0, my_booking_id: myMap[s.id] ?? null })));
+    setLoading(false);
+  }
+
+  async function bookSlot(slot: GroupSlot) {
+    if (!memberId || !coachId || booking) return;
+    setBooking(slot.id);
+    const { error } = await supabase.from('group_lesson_bookings').insert({
+      slot_id: slot.id, member_id: memberId, coach_id: coachId, status: 'confirmed',
+    });
+    if (error) {
+      Alert.alert('예약 실패', error.message.includes('unique') ? '이미 예약된 슬롯이에요.' : '예약 중 오류가 발생했어요.');
+      setBooking(null);
+      return;
+    }
+    if (slot.booking_count + 1 >= slot.max_capacity) {
+      await supabase.from('group_lesson_slots').update({ status: 'full' }).eq('id', slot.id);
+    }
+    setBooking(null);
+    Alert.alert('예약 완료!', `${slot.date} ${slot.start_time.slice(0,5)} 그룹 레슨 예약됐어요!`);
+    loadSlots();
+  }
+
+  async function cancelBooking(slot: GroupSlot) {
+    if (!slot.my_booking_id || booking) return;
+    Alert.alert('예약 취소', '그룹 레슨 예약을 취소할까요?', [
+      { text: '아니요', style: 'cancel' },
+      { text: '취소하기', style: 'destructive', onPress: async () => {
+        setBooking(slot.id);
+        await supabase.from('group_lesson_bookings').update({ status: 'cancelled' }).eq('id', slot.my_booking_id!);
+        if (slot.status === 'full') {
+          await supabase.from('group_lesson_slots').update({ status: 'open' }).eq('id', slot.id);
+        }
+        setBooking(null);
+        loadSlots();
+      }},
+    ]);
+  }
+
+  const filtered = slots.filter(s => levelFilter === 'all' || s.level_group === levelFilter);
+  const myBookings = filtered.filter(s => s.my_booking_id !== null);
+  const available = filtered.filter(s => s.my_booking_id === null);
+
+  return (
+    <View>
+      <View style={{ marginHorizontal: 20, marginTop: 16, marginBottom: 4 }}>
+        <Text style={{ fontSize: 14, color: TEXT_MUTED, lineHeight: 20 }}>
+          코치가 열어놓은 그룹 레슨 슬롯을 보고 직접 예약하세요.
+        </Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 10, gap: 8, flexDirection: 'row' }}>
+        {(['all', 'beginner', 'intermediate', 'advanced'] as LevelGroup[]).map(level => {
+          const cfg = level === 'all' ? { label: '전체', color: TERRA } : LEVEL_GROUP_CONFIG[level];
+          const active = levelFilter === level;
+          return (
+            <TouchableOpacity key={level}
+              style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: Radius.full, backgroundColor: active ? cfg.color : cfg.color + '18', borderWidth: 1, borderColor: cfg.color }}
+              onPress={() => setLevelFilter(level)}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: active ? '#fff' : cfg.color }}>{cfg.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {loading && <ActivityIndicator color={TERRA} style={{ padding: 24 }} />}
+      {myBookings.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>내 예약</Text>
+          {myBookings.map(slot => (
+            <GroupSlotCard key={slot.id} slot={slot} isBooked booking={booking} onBook={() => {}} onCancel={() => cancelBooking(slot)} />
+          ))}
+        </View>
+      )}
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>예약 가능한 슬롯</Text>
+        {!loading && available.length === 0 ? (
+          <View style={s.empty}>
+            <Ionicons name="people-outline" size={36} color={TEXT_MUTED} />
+            <Text style={s.emptyText}>현재 열린 그룹 레슨이 없어요</Text>
+            <Text style={{ fontSize: 12, color: TEXT_MUTED, textAlign: 'center', marginTop: 4 }}>코치가 슬롯을 열면 여기에 나타나요</Text>
+          </View>
+        ) : (
+          available.map(slot => (
+            <GroupSlotCard key={slot.id} slot={slot} isBooked={false} booking={booking} onBook={() => bookSlot(slot)} onCancel={() => {}} />
+          ))
+        )}
+      </View>
+    </View>
+  );
 }
 
 function MakeupTab({ memberId, coachId, lessonDuration }: { memberId: string|null; coachId: string|null; lessonDuration: number }) {
@@ -875,9 +1076,10 @@ export default function ScheduleScreen() {
 
   const TABS: [MainTab, string][] = [
     ['schedule', '일정'],
-    ['makeup', '보강 신청'],
+    ['group', '그룹'],
+    ['makeup', '보강'],
     ['payment', '결제'],
-    ['report', '성장 기록'],
+    ['report', '성장'],
   ];
 
   if (loading) return <ScheduleSkeleton />;
@@ -1010,7 +1212,12 @@ export default function ScheduleScreen() {
           </>
         )}
 
-        {/* ── 가능 시간 탭 ── */}
+        {/* ── 그룹 레슨 탭 ── */}
+        {tab === 'group' && (
+          <GroupLessonTab memberId={member?.id ?? null} coachId={member?.coach_id ?? null} />
+        )}
+
+        {/* ── 보강 신청 탭 ── */}
         {tab === 'makeup' && (
           <MakeupTab memberId={member?.id ?? null} coachId={member?.coach_id ?? null} lessonDuration={pkgDuration} />
         )}
