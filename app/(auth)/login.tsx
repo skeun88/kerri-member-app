@@ -183,6 +183,7 @@ export default function LoginScreen() {
   const [showCenterModal, setShowCenterModal] = useState(false);
   const [selectedCoach, setSelectedCoach] = useState<CoachResult | null>(null);
   const [memberName, setMemberName] = useState('');
+  const [memberPhone, setMemberPhone] = useState('');
 
   // 초대코드
   const [inviteCode, setInviteCode] = useState('');
@@ -242,38 +243,25 @@ export default function LoginScreen() {
 
   // ── 센터→코치→회원 로그인 ──
   async function handleCenterLogin() {
-    if (!selectedCoach || !memberName.trim()) {
-      setError('코치를 선택하고 이름을 입력해주세요.');
+    if (!selectedCoach || !memberName.trim() || !memberPhone.trim()) {
+      setError('코치를 선택하고 이름과 전화번호를 입력해주세요.');
       return;
     }
     setLoading(true);
     setError('');
     try {
-      // 해당 코치에 등록된 이름으로 조회
-      const { data: member, error: memberErr } = await supabase
-        .from('members')
-        .select('id, name, phone, coach_id, auth_user_id, invite_code, is_active')
-        .eq('coach_id', selectedCoach.coach_id)
-        .eq('name', memberName.trim())
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (memberErr || !member) {
-        setError('해당 코치에 등록된 회원 정보를 찾을 수 없어요.\n이름을 다시 확인해주세요.');
-        setLoading(false);
-        return;
-      }
-
-      // login-by-name-phone Edge Function으로 세션 발급 (phone 없이 name+coach_id 대응)
-      // 대신 여기서는 member_id 직접 사용해서 invite_code 기반 세션 발급
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-invite-code`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-by-phone`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ invite_code: member.invite_code }),
+        body: JSON.stringify({
+          name: memberName.trim(),
+          phone: memberPhone.trim(),
+          coach_id: selectedCoach.coach_id,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.message ?? '연결 중 오류가 발생했습니다.');
+        setError(data?.message ?? '일치하는 회원 정보를 찾을 수 없어요.\n코치님께 등록된 이름과 번호를 확인해주세요.');
         return;
       }
       await finishLogin(data, 'member');
@@ -356,7 +344,7 @@ export default function LoginScreen() {
   // ── 버튼 활성 여부 ──
   const canSubmit = (() => {
     if (loginMethod === 'name_phone') return name.trim().length >= 2 && phone.trim().length >= 10;
-    if (loginMethod === 'center') return !!selectedCoach && memberName.trim().length >= 2;
+    if (loginMethod === 'center') return !!selectedCoach && memberName.trim().length >= 2 && memberPhone.replace(/\D/g, '').length >= 10;
     return inviteCode.trim().length >= 4;
   })();
 
@@ -471,10 +459,19 @@ export default function LoginScreen() {
               </View>
               <View style={styles.divider} />
               <InputField
-                label="내 이름"
+                label="이름"
                 value={memberName}
                 onChangeText={v => { setMemberName(v); setError(''); }}
                 placeholder="코치에 등록된 이름"
+                autoCapitalize="none"
+              />
+              <View style={styles.divider} />
+              <InputField
+                label="전화번호"
+                value={memberPhone}
+                onChangeText={v => { setMemberPhone(v.replace(/[^\d\-]/g, '')); setError(''); }}
+                placeholder="010-0000-0000"
+                keyboardType="phone-pad"
                 autoCapitalize="none"
               />
             </>
