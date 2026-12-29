@@ -47,7 +47,7 @@ function parseBoganMsg(content: string): BoganPayload | null {
 }
 
 const BOGAN_CFG: Record<BoganStatus, { color: string; badge: string; title: string; cta: string }> = {
-  pending:  { color: '#C0755A', badge: '신청 대기',  title: '보강 신청',      cta: '신청 내역 확인' },
+  pending:  { color: '#E8327A', badge: '신청 대기',  title: '보강 신청',      cta: '신청 내역 확인' },
   accepted: { color: '#32865C', badge: '보강 확정',  title: '보강 레슨 확정!', cta: '레슨 일정 확인하기' },
   rejected: { color: '#B65C52', badge: '신청 거절',  title: '보강 신청 거절',  cta: '다른 시간 신청하기' },
 };

@@ -23,7 +23,7 @@ import {
 // ── Design tokens (홈 화면과 동일 팔레트) ──────────────────────
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const LESSON_CARD_BG = '#F4E5DC';
 const GOAL_BG = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';
@@ -34,7 +34,7 @@ type MainTab = 'schedule' | 'group' | 'makeup' | 'payment' | 'report';
 type LessonAttendanceStatus = 'scheduled' | 'attended' | 'absent' | 'cancelled' | 'pending';
 
 const ATTENDANCE_STATUS_CONFIG: Record<LessonAttendanceStatus, { bg: string; text: string; label: string; dotColor: string }> = {
-  scheduled: { bg: '#FBF2EF', text: '#C0755A', label: '예정', dotColor: '#C0755A' },
+  scheduled: { bg: '#FCE7F3', text: '#E8327A', label: '예정', dotColor: '#E8327A' },
   attended:  { bg: '#E8F5E9', text: '#3A7A3A', label: '출석', dotColor: '#3A7A3A' },
   absent:    { bg: '#FFEBEE', text: '#C03030', label: '결석', dotColor: '#C03030' },
   cancelled: { bg: '#F5F5F5', text: '#9A9A9A', label: '취소', dotColor: '#9A9A9A' },
@@ -708,7 +708,7 @@ function MonthlyLessonSummaryCard({
   stats: { scheduled: number; attended: number; absent: number; cancelled: number };
 }) {
   const items = [
-    { key: 'scheduled', color: '#C0755A', label: '예정', count: stats.scheduled },
+    { key: 'scheduled', color: '#E8327A', label: '예정', count: stats.scheduled },
     { key: 'attended',  color: '#3A7A3A', label: '출석', count: stats.attended  },
     { key: 'absent',    color: '#C03030', label: '결석', count: stats.absent    },
     { key: 'cancelled', color: '#9A9A9A', label: '취소', count: stats.cancelled },

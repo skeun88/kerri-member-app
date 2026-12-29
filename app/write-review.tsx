@@ -10,7 +10,7 @@ import { supabase, getMyMemberRow } from '../lib/supabase';
 
 const BG = '#FAFAFA';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const TERRA_LIGHT = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';

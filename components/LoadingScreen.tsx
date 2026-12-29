@@ -104,7 +104,7 @@ export function LoadingScreen({ onRetry, timeoutMs = 5000, hiding = false, onHid
         ) : (
           <Animated.View style={[styles.spinnerWrap, { transform: [{ rotate: spin }] }]}>
             <Svg width={40} height={40} viewBox="0 0 40 40">
-              <Path d={ARC1} stroke="#C0755A" strokeWidth={3.5} fill="none" strokeLinecap="round" />
+              <Path d={ARC1} stroke="#E8327A" strokeWidth={3.5} fill="none" strokeLinecap="round" />
               <Path d={ARC2} stroke="#E8C9BD" strokeWidth={3.5} fill="none" strokeLinecap="round" />
               <Path d={ARC3} stroke="#F8EEE9" strokeWidth={3.5} fill="none" strokeLinecap="round" />
             </Svg>
@@ -142,13 +142,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 24,
     borderWidth: 1,
-    borderColor: '#C0755A',
+    borderColor: '#E8327A',
     borderRadius: 20,
     marginTop: 48,
   },
   retryText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#C0755A',
+    color: '#E8327A',
   },
 });

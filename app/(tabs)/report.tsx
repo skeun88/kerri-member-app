@@ -15,7 +15,7 @@ import AiConsentScreen from '../consent/ai-consent';
 // ── Design tokens ──────────────────────────────────────────────
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const GOAL_BG = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';

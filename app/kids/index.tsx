@@ -10,7 +10,7 @@ import { supabase } from '../../lib/supabase';
 
 const BG = '#F7F7F5';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const TEXT = '#20242C';
 const MUTED = '#667085';
 const DIVIDER = '#E8EBEF';

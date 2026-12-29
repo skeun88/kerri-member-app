@@ -11,7 +11,7 @@ import { supabase, getMyMemberRow } from '../lib/supabase';
 // ── Design tokens ──────────────────────────────────────────────
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
 const DIVIDER = '#E8EBEF';

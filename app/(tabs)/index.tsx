@@ -25,7 +25,7 @@ if (Platform.OS === 'android') {
 // ── Design tokens ──────────────────────────────────────────────
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const LESSON_CARD_BG = '#F4E5DC';
 const GOAL_BG = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';

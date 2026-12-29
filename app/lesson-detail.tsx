@@ -10,7 +10,7 @@ import { Radius, Shadow } from '../lib/theme';
 
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const LESSON_CARD_BG = '#F4E5DC';
 const GOAL_BG = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';
@@ -36,7 +36,7 @@ function resolveAttendanceStatus(
 }
 
 const STATUS_CONFIG: Record<LessonAttendanceStatus, { bg: string; text: string; label: string }> = {
-  scheduled: { bg: '#FBF2EF', text: TERRA, label: '예정' },
+  scheduled: { bg: '#FCE7F3', text: TERRA, label: '예정' },
   attended:  { bg: '#E8F5E9', text: '#2E7D32', label: '출석' },
   absent:    { bg: '#FFEBEE', text: '#C62828', label: '결석' },
   cancelled: { bg: '#F5F5F5', text: '#9E9E9E', label: '취소' },
@@ -458,7 +458,7 @@ const ds = StyleSheet.create({
     borderRadius: Radius.md, paddingVertical: 14, gap: 8,
   },
   actionBtnPrimary: { backgroundColor: TERRA },
-  actionBtnSecondary: { backgroundColor: '#FBF2EF', borderWidth: 1.5, borderColor: TERRA },
+  actionBtnSecondary: { backgroundColor: '#FCE7F3', borderWidth: 1.5, borderColor: TERRA },
   actionBtnDisabled: { opacity: 0.45 },
   actionBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   actionHint: { fontSize: 12, color: TEXT_MUTED, textAlign: 'center', marginTop: -4 },

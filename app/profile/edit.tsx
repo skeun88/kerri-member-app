@@ -13,7 +13,7 @@ import { supabase, getMyMemberRow } from '../../lib/supabase';
 // ── Design tokens ──────────────────────────────────────────────────
 const BG = '#F7F7F5';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const CHIP_SELECTED_BG = '#F4E5DC';
 const FG = '#20242C';
 const MUTED = '#667085';

@@ -4,7 +4,7 @@ import Svg, { Polyline, Circle, Line, Text as SvgText } from 'react-native-svg';
 
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const GOAL_BG = '#F8EEE9';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
@@ -12,7 +12,7 @@ const DIVIDER = '#E8EBEF';
 
 const BRONZE_COLOR = '#CD7F32';
 const SILVER_COLOR = '#A0A0A0';
-const GOLD_COLOR = '#C0755A';
+const GOLD_COLOR = '#E8327A';
 
 type GradeLevel = 'bronze' | 'silver' | 'gold';
 export type ChangeStatus = 'improved' | 'maintained' | 'same' | 'needs_work' | 'regressed' | null;

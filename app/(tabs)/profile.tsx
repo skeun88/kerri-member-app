@@ -17,7 +17,7 @@ import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 
 const BG = '#FAFAFA';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const PEACH = '#F8EEE9';
 const FG = '#20242C';
 const MUTED = '#667085';

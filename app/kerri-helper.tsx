@@ -19,7 +19,7 @@ import { supabase, getMyMemberRow } from '../lib/supabase';
 import { Colors, Radius, Shadow } from '../lib/theme';
 
 // ── 디자인 토큰 ───────────────────────────────────────────────
-const TERRACOTTA = '#C0755A';
+const TERRACOTTA = '#E8327A';
 const TERRACOTTA_DISABLED = '#B0B7C3';
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
@@ -27,7 +27,7 @@ const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
 const BORDER = '#E5E9F0';
 const INPUT_BG = '#F4F6F9';
-const FAQ_BG = '#FBF2EF';
+const FAQ_BG = '#FCE7F3';
 
 // ── 자주 묻는 질문 ────────────────────────────────────────────
 const FAQ_ITEMS = [

@@ -12,7 +12,7 @@ import { GrowthReport, toLines } from './GrowthDashboard';
 // ── Design tokens ──────────────────────────────────────────────
 const BG = '#F7F7F5';
 const CARD_WHITE = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const TERRA_FILL = 'rgba(192,117,90,0.18)';
 const TERRA_PREV = 'rgba(180,180,180,0.25)';
 const GOAL_BG = '#F8EEE9';

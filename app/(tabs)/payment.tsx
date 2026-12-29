@@ -66,11 +66,11 @@ function buildTossHtml(params: {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, sans-serif; background: #FAFAFA; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
     .card { background: white; border-radius: 16px; padding: 28px 24px; width: 100%; max-width: 400px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
-    h2 { font-size: 18px; font-weight: 800; color: #D2755A; margin-bottom: 6px; }
+    h2 { font-size: 18px; font-weight: 800; color: #E8327A; margin-bottom: 6px; }
     .desc { font-size: 13px; color: #8B93A5; margin-bottom: 24px; }
-    .amount { font-size: 28px; font-weight: 800; color: #D2755A; margin-bottom: 28px; }
+    .amount { font-size: 28px; font-weight: 800; color: #E8327A; margin-bottom: 28px; }
     .amount span { font-size: 14px; color: #8B93A5; font-weight: 400; }
-    .btn { width: 100%; padding: 16px; background: #D2755A; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
+    .btn { width: 100%; padding: 16px; background: #E8327A; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
     .btn-cancel { width: 100%; padding: 14px; background: transparent; color: #8B93A5; border: 1px solid #E5E9F0; border-radius: 12px; font-size: 14px; cursor: pointer; }
     .loading { display: none; text-align: center; color: #8B93A5; font-size: 14px; margin-top: 16px; }
   </style>

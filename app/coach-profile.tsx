@@ -8,7 +8,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { supabase, getMyMemberRow } from '../lib/supabase';
 import { Colors } from '../lib/theme';
 
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const PEACH = '#F8EEE9';
 const DIVIDER = '#E8EBEF';
 const TEXT_MUTED = '#667085';

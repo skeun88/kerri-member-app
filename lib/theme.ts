@@ -1,15 +1,15 @@
 /**
- * Design tokens — Terracotta theme (member app)
- * Primary: Terracotta #D2755A | Accent Warm #E89B7E
+ * Design tokens — Pink theme (member app)
+ * Primary: Hot Pink #E8327A | Accent Soft #F472B6
  */
 
 export const Colors = {
   // Brand
-  primary: '#D2755A',       // terracotta
-  primaryLight: '#FBF2EF',  // terracotta light
-  navy: '#D2755A',          // alias → terracotta (하드코딩 navy 참조 자동 반영)
-  accentWarm: '#E89B7E',    // warm coral accent
-  mint: '#E89B7E',          // alias → accentWarm
+  primary: '#E8327A',       // hot pink
+  primaryLight: '#FCE7F3',  // light pink
+  navy: '#E8327A',          // alias → pink (하드코딩 navy 참조 자동 반영)
+  accentWarm: '#F472B6',    // soft pink accent
+  mint: '#F472B6',          // alias → accentWarm
 
   // Backgrounds
   background: '#FAFAFA',    // was #f5f7fa
@@ -42,12 +42,12 @@ export const Colors = {
   transparent: 'transparent',
   iconMuted: '#B0B7C3',     // was #ccc
 
-  // Level badge colors (member levels) — warm terracotta palette
+  // Level badge colors (member levels) — pink palette
   level: {
     입문: '#B0B7C3',
-    초급: '#E89B7E',        // warm coral
-    중급: '#D2755A',        // terracotta
-    고급: '#B85A42',        // deep terracotta
+    초급: '#F472B6',        // soft pink
+    중급: '#E8327A',        // hot pink
+    고급: '#BE185D',        // deep pink
     선수: '#1B2E4B',        // navy — elite
   },
 };

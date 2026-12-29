@@ -18,13 +18,13 @@ function CrosshairLogo() {
   return (
     <Svg width={120} height={120} viewBox="0 0 120 120">
       <Circle cx={60} cy={60} r={60} fill="#F8EEE9" />
-      <Line x1={18} y1={60} x2={102} y2={60} stroke="#C0755A" strokeWidth={2.5} />
-      <Line x1={60} y1={18} x2={60} y2={102} stroke="#C0755A" strokeWidth={2.5} />
-      <Circle cx={60} cy={60} r={10} fill="#C0755A" />
-      <Path d="M28 40 L28 28 L40 28" stroke="#C0755A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M80 28 L92 28 L92 40" stroke="#C0755A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M28 80 L28 92 L40 92" stroke="#C0755A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M80 92 L92 92 L92 80" stroke="#C0755A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Line x1={18} y1={60} x2={102} y2={60} stroke="#E8327A" strokeWidth={2.5} />
+      <Line x1={60} y1={18} x2={60} y2={102} stroke="#E8327A" strokeWidth={2.5} />
+      <Circle cx={60} cy={60} r={10} fill="#E8327A" />
+      <Path d="M28 40 L28 28 L40 28" stroke="#E8327A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M80 28 L92 28 L92 40" stroke="#E8327A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M28 80 L28 92 L40 92" stroke="#E8327A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M80 92 L92 92 L92 80" stroke="#E8327A" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F7F7F5' },
   container: { flex: 1, paddingHorizontal: 20, justifyContent: 'center' },
   heroArea: { alignItems: 'center', marginBottom: 32 },
-  appName: { fontSize: 16, fontWeight: '700', color: '#C0755A', marginTop: 16, letterSpacing: 3 },
+  appName: { fontSize: 16, fontWeight: '700', color: '#E8327A', marginTop: 16, letterSpacing: 3 },
   headline: { fontSize: 24, fontWeight: '800', color: '#20242C', marginTop: 12, textAlign: 'center' },
   subline: { fontSize: 14, color: '#667085', marginTop: 8, textAlign: 'center' },
   card: {
@@ -234,10 +234,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: '#F7F7F5',
   },
-  errorText: { fontSize: 13, color: '#C0755A', marginTop: 8 },
+  errorText: { fontSize: 13, color: '#E8327A', marginTop: 8 },
   bottom: { paddingHorizontal: 20, paddingBottom: 8 },
   startBtn: {
-    backgroundColor: '#C0755A',
+    backgroundColor: '#E8327A',
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',

@@ -12,7 +12,7 @@ import { registerMemberPushToken } from '../../lib/notifications';
 // ── Design tokens (home 화면과 동일) ──────────────────────────────
 const BG = '#F7F7F5';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const CHIP_SELECTED_BG = '#F4E5DC';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';

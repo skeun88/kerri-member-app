@@ -9,7 +9,7 @@ import { FLOATING_TAB_BAR_SPACE } from '../../components/MemberTabBar';
 
 const BG = '#F7F7F5';
 const CARD = '#FFFFFF';
-const TERRA = '#C0755A';
+const TERRA = '#E8327A';
 const PAYMENT_BG = '#F4E5DC';
 const TEXT_PRIMARY = '#20242C';
 const TEXT_MUTED = '#667085';
