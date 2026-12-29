@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator,
+  View, Text, TouchableOpacity, StyleSheet, SafeAreaView,
+  ScrollView, ActivityIndicator, LayoutAnimation,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,31 +17,134 @@ const CARD = Colors.card;
 const BORDER = Colors.border;
 const LIGHT = Colors.primaryLight;
 
-interface StrokeLevel { stroke: string; level: number; }
 interface LessonReport {
   id: string;
   lesson_date: string;
   summary: string | null;
   achievements: string[] | null;
   improvement_points: string[] | null;
-}
-
-function strokeLabel(stroke: string) {
-  const map: Record<string, string> = {
-    forehand: '포핸드', backhand: '백핸드', serve: '서브',
-    volley: '발리', smash: '스매시', return: '리턴',
-  };
-  return map[stroke] ?? stroke;
+  practice_plan: { next_goals?: string[] } | null;
+  level_before: string | null;
+  level_after: string | null;
 }
 
 function formatDate(dateStr: string) {
   const d = new Date(dateStr + 'T00:00:00');
   const days = ['일', '월', '화', '수', '목', '금', '토'];
-  return `${d.getMonth() + 1}/${d.getDate()}(${days[d.getDay()]})`;
+  const mm = d.getMonth() + 1;
+  const dd = d.getDate();
+  const day = days[d.getDay()];
+  return `${d.getFullYear()}.${String(mm).padStart(2, '0')}.${String(dd).padStart(2, '0')} (${day})`;
+}
+
+function levelLabel(level: string | null) {
+  if (!level) return '-';
+  const map: Record<string, string> = {
+    beginner: '초급', intermediate: '중급', advanced: '고급',
+    '초급': '초급', '중급': '중급', '고급': '고급', '입문': '입문', '선수': '선수',
+  };
+  return map[level] ?? level;
+}
+
+function ReportCard({ report }: { report: LessonReport }) {
+  const [expanded, setExpanded] = useState(false);
+
+  function toggle() {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded(e => !e);
+  }
+
+  const hasLevelChange = report.level_before && report.level_after && report.level_before !== report.level_after;
+  const nextGoals = report.practice_plan?.next_goals ?? [];
+
+  return (
+    <TouchableOpacity style={styles.card} onPress={toggle} activeOpacity={0.85}>
+      <View style={styles.cardHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardDate}>{formatDate(report.lesson_date)}</Text>
+          {report.summary ? (
+            <Text
+              style={styles.cardSummary}
+              numberOfLines={expanded ? undefined : 2}
+            >
+              {report.summary}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={GRAY}
+          style={{ marginLeft: 8, marginTop: 2 }}
+        />
+      </View>
+
+      {hasLevelChange && (
+        <View style={styles.levelChangeRow}>
+          <Ionicons name="trending-up" size={14} color={TERRA} />
+          <Text style={styles.levelChangeText}>
+            레벨 변화: {levelLabel(report.level_before)} → {levelLabel(report.level_after)}
+          </Text>
+        </View>
+      )}
+
+      {expanded && (
+        <View style={styles.expandedBody}>
+          {(report.achievements ?? []).length > 0 && (
+            <Section
+              icon="checkmark-circle-outline"
+              title="잘한 점"
+              items={report.achievements!}
+              color={Colors.success ?? '#4CAF50'}
+            />
+          )}
+          {(report.improvement_points ?? []).length > 0 && (
+            <Section
+              icon="fitness-outline"
+              title="연습할 점"
+              items={report.improvement_points!}
+              color="#E0A030"
+            />
+          )}
+          {nextGoals.length > 0 && (
+            <Section
+              icon="flag-outline"
+              title="다음 레슨 목표"
+              items={nextGoals}
+              color={TERRA}
+            />
+          )}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+}
+
+function Section({
+  icon, title, items, color,
+}: {
+  icon: string;
+  title: string;
+  items: string[];
+  color: string;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Ionicons name={icon as any} size={14} color={color} />
+        <Text style={[styles.sectionTitle, { color }]}>{title}</Text>
+      </View>
+      {items.map((item, i) => (
+        <View key={i} style={styles.sectionItem}>
+          <Text style={styles.sectionBullet}>·</Text>
+          <Text style={styles.sectionItemText}>{item}</Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export default function ParentGrowth() {
-  const [strokes, setStrokes] = useState<StrokeLevel[]>([]);
   const [reports, setReports] = useState<LessonReport[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -55,23 +159,17 @@ export default function ParentGrowth() {
         .select('member_id')
         .eq('user_id', session.user.id)
         .maybeSingle();
-
       if (!profile?.member_id) { setLoading(false); return; }
 
-      const memberId = profile.member_id;
+      const { data } = await supabase
+        .from('member_lesson_reports')
+        .select('id, lesson_date, summary, achievements, improvement_points, practice_plan, level_before, level_after')
+        .eq('member_id', profile.member_id)
+        .eq('sent_to_member', true)
+        .order('lesson_date', { ascending: false })
+        .limit(50);
 
-      const [{ data: strokeData }, { data: reportData }] = await Promise.all([
-        supabase.from('member_stroke_levels').select('stroke, level').eq('member_id', memberId),
-        supabase
-          .from('member_lesson_reports')
-          .select('id, lesson_date, summary, achievements, improvement_points')
-          .eq('member_id', memberId)
-          .order('lesson_date', { ascending: false })
-          .limit(10),
-      ]);
-
-      setStrokes((strokeData ?? []) as StrokeLevel[]);
-      setReports((reportData ?? []) as LessonReport[]);
+      setReports((data ?? []) as LessonReport[]);
     } catch {
       // silent
     } finally {
@@ -81,72 +179,27 @@ export default function ParentGrowth() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const hasData = strokes.length > 0 || reports.length > 0;
-
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>성장 기록</Text>
       </View>
-      {loading ? (
-        <View style={styles.center}><ActivityIndicator color={TERRA} /></View>
-      ) : !hasData ? (
-        <View style={styles.center}>
-          <Ionicons name="trending-up-outline" size={48} color={Colors.placeholder} style={{ marginBottom: 16 }} />
-          <Text style={styles.emptyText}>아직 성장 데이터가 없어요</Text>
-          <Text style={styles.emptySubText}>레슨을 진행하면 기록이 쌓여요</Text>
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: PARENT_TAB_BAR_SPACE + 24 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* 스트로크 레벨 */}
-          {strokes.length > 0 && (
-            <>
-              <Text style={styles.sectionLabel}>스트로크 레벨</Text>
-              <View style={styles.card}>
-                {strokes.map((s) => (
-                  <View key={s.stroke} style={styles.strokeRow}>
-                    <Text style={styles.strokeLabel}>{strokeLabel(s.stroke)}</Text>
-                    <View style={styles.strokeBarTrack}>
-                      <View style={[styles.strokeBarFill, { width: `${(s.level / 10) * 100}%` }]} />
-                    </View>
-                    <Text style={styles.strokeValue}>{s.level}<Text style={styles.strokeMax}>/10</Text></Text>
-                  </View>
-                ))}
-              </View>
-            </>
-          )}
-
-          {/* 레슨 리포트 목록 */}
-          {reports.length > 0 && (
-            <>
-              <Text style={styles.sectionLabel}>레슨 리포트</Text>
-              {reports.map((r) => (
-                <View key={r.id} style={styles.card}>
-                  <View style={styles.reportHeader}>
-                    <Ionicons name="document-text-outline" size={14} color={TERRA} />
-                    <Text style={styles.reportDate}>{formatDate(r.lesson_date)}</Text>
-                  </View>
-                  {r.summary ? (
-                    <Text style={styles.reportSummary} numberOfLines={3}>{r.summary}</Text>
-                  ) : null}
-                  {(r.achievements ?? []).length > 0 && (
-                    <View style={styles.tagWrap}>
-                      {(r.achievements ?? []).slice(0, 3).map((a, i) => (
-                        <View key={i} style={[styles.tag, styles.tagGood]}>
-                          <Text style={[styles.tagText, styles.tagTextGood]} numberOfLines={1}>✓ {a}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              ))}
-            </>
-          )}
-        </ScrollView>
-      )}
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: PARENT_TAB_BAR_SPACE + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {loading ? (
+          <View style={styles.center}><ActivityIndicator color={TERRA} /></View>
+        ) : reports.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons name="document-text-outline" size={36} color={Colors.placeholder} />
+            <Text style={styles.emptyTitle}>아직 공유된 레슨 기록이 없어요</Text>
+            <Text style={styles.emptyDesc}>코치님이 레슨 기록을 공유하면 여기서 확인할 수 있어요.</Text>
+          </View>
+        ) : (
+          reports.map(r => <ReportCard key={r.id} report={r} />)
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -154,36 +207,40 @@ export default function ParentGrowth() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: BG },
   header: {
-    paddingHorizontal: 20, paddingVertical: 16,
+    paddingHorizontal: 20, paddingVertical: 14,
     borderBottomWidth: 1, borderBottomColor: BORDER,
   },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: DARK },
-  scroll: { paddingHorizontal: 16, paddingTop: 20 },
-  sectionLabel: {
-    fontSize: 12, fontWeight: '700', color: GRAY,
-    letterSpacing: 0.6, marginBottom: 10, marginTop: 20, marginLeft: 2,
+  headerTitle: { fontSize: 18, fontWeight: '800', color: DARK },
+
+  scroll: { paddingHorizontal: 16, paddingTop: 16 },
+
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
+  emptyCard: {
+    alignItems: 'center', gap: 10, paddingVertical: 60, paddingHorizontal: 24,
   },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: DARK, textAlign: 'center' },
+  emptyDesc: { fontSize: 13, color: GRAY, textAlign: 'center', lineHeight: 20 },
+
   card: {
-    backgroundColor: CARD, borderRadius: 16, padding: 16, marginBottom: 10,
-    ...Shadow.sm,
+    backgroundColor: CARD, borderRadius: 16, padding: 16,
+    marginBottom: 10, ...Shadow.sm,
   },
-  strokeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  strokeLabel: { fontSize: 13, fontWeight: '600', color: DARK, width: 52 },
-  strokeBarTrack: { flex: 1, height: 8, backgroundColor: LIGHT, borderRadius: 4, overflow: 'hidden' },
-  strokeBarFill: { height: '100%', backgroundColor: TERRA, borderRadius: 4 },
-  strokeValue: { fontSize: 13, fontWeight: '800', color: TERRA, width: 36, textAlign: 'right' },
-  strokeMax: { fontSize: 10, fontWeight: '400', color: GRAY },
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start' },
+  cardDate: { fontSize: 12, fontWeight: '700', color: TERRA, marginBottom: 6 },
+  cardSummary: { fontSize: 14, color: DARK, lineHeight: 20 },
 
-  reportHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  reportDate: { fontSize: 13, fontWeight: '700', color: TERRA },
-  reportSummary: { fontSize: 13, color: DARK, lineHeight: 20, marginBottom: 10 },
-  tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: '100%' },
-  tagGood: { backgroundColor: '#ECFDF5' },
-  tagText: { fontSize: 11, fontWeight: '600' },
-  tagTextGood: { color: '#059669' },
+  levelChangeRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: LIGHT, borderRadius: 8, padding: 8, marginTop: 10,
+  },
+  levelChangeText: { fontSize: 12, fontWeight: '600', color: TERRA },
 
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontSize: 15, fontWeight: '600', color: GRAY, marginBottom: 6 },
-  emptySubText: { fontSize: 13, color: Colors.placeholder },
+  expandedBody: { marginTop: 14, gap: 2, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 14 },
+
+  section: { marginBottom: 12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  sectionItem: { flexDirection: 'row', gap: 6, paddingLeft: 4, marginBottom: 4 },
+  sectionBullet: { fontSize: 14, color: GRAY, lineHeight: 20 },
+  sectionItemText: { fontSize: 13, color: DARK, lineHeight: 20, flex: 1 },
 });

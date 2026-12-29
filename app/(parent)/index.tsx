@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, SafeAreaView,
-  ScrollView, ActivityIndicator, Image,
+  ScrollView, ActivityIndicator, Image, Modal, TextInput, Alert,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -9,6 +10,9 @@ import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { Colors, Shadow } from '../../lib/theme';
 import { PARENT_TAB_BAR_SPACE } from '../../components/ParentTabBar';
+
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 const TERRA = Colors.primary;
 const DARK = Colors.foreground;
@@ -125,6 +129,11 @@ export default function ParentHome() {
   const [loading, setLoading] = useState(true);
   const [noChild, setNoChild] = useState(false);
 
+  // Invite code modal state
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteLoading, setInviteLoading] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setNoChild(false);
@@ -155,7 +164,6 @@ export default function ParentHome() {
       if (!memberRow) { setNoChild(true); setLoading(false); return; }
       setChild(memberRow as ChildInfo);
 
-      // 코치 정보
       if (memberRow.coach_id) {
         const { data: coachRow } = await supabase
           .from('coach_profiles')
@@ -168,7 +176,6 @@ export default function ParentHome() {
       const today = getTodayStr();
       const weekEnd = getWeekEndStr();
 
-      // 이번 주 레슨
       const { data: weekData } = await supabase
         .from('lessons')
         .select('id, title, date, start_time, end_time, location, lesson_members!inner(member_id)')
@@ -183,17 +190,16 @@ export default function ParentHome() {
       setWeekLessons(weekRows);
       setTodayLesson(weekRows.find(l => l.date === today) ?? null);
 
-      // 최근 레슨 리포트
       const { data: reportData } = await supabase
         .from('member_lesson_reports')
         .select('id, lesson_date, summary, achievements, improvement_points')
         .eq('member_id', memberId)
+        .eq('sent_to_member', true)
         .order('lesson_date', { ascending: false })
         .limit(1)
         .maybeSingle();
       setRecentReport(reportData ?? null);
 
-      // 스트로크 레벨
       const { data: strokeData } = await supabase
         .from('member_stroke_levels')
         .select('stroke, level')
@@ -208,6 +214,53 @@ export default function ParentHome() {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function handleInviteSubmit() {
+    const code = inviteCode.trim().toUpperCase();
+    if (code.length < 4) {
+      Alert.alert('오류', '초대 코드를 정확히 입력해주세요.');
+      return;
+    }
+    setInviteLoading(true);
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/functions/v1/verify-parent-code`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({ invite_code: code }),
+        }
+      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        const msg = data?.message ??
+          (data?.error === 'invalid_code'
+            ? '초대 코드가 올바르지 않습니다.'
+            : '연결 중 오류가 발생했습니다. 다시 시도해주세요.');
+        Alert.alert('연결 실패', msg);
+        return;
+      }
+
+      if (data.session) {
+        await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        });
+      }
+
+      setShowInviteModal(false);
+      setInviteCode('');
+      load();
+    } catch {
+      Alert.alert('오류', '네트워크 오류가 발생했습니다. 다시 시도해주세요.');
+    } finally {
+      setInviteLoading(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -226,9 +279,62 @@ export default function ParentHome() {
           <View style={styles.emptyIconWrap}>
             <Ionicons name="person-add-outline" size={36} color={TERRA} />
           </View>
-          <Text style={styles.emptyTitle}>자녀 연결 준비 중</Text>
-          <Text style={styles.emptyDesc}>코치님이 초대 코드를 발급하면{'\n'}자녀 정보를 볼 수 있어요.</Text>
+          <Text style={styles.emptyTitle}>자녀를 연결해 주세요</Text>
+          <Text style={styles.emptyDesc}>
+            코치님께 받은 초대 코드를 입력하면{'\n'}자녀의 수업 일정과 성장 기록을 확인할 수 있어요.
+          </Text>
+          <TouchableOpacity
+            style={styles.inviteBtn}
+            onPress={() => setShowInviteModal(true)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="key-outline" size={16} color="#fff" />
+            <Text style={styles.inviteBtnText}>초대 코드 입력하기</Text>
+          </TouchableOpacity>
         </View>
+
+        <Modal visible={showInviteModal} transparent animationType="fade">
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlay}
+          >
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => setShowInviteModal(false)}
+            />
+            <View style={styles.modalBox}>
+              <Text style={styles.modalTitle}>초대 코드 입력</Text>
+              <Text style={styles.modalDesc}>코치님께 받은 8자리 코드를 입력해주세요.</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={inviteCode}
+                onChangeText={v => setInviteCode(v.toUpperCase())}
+                placeholder="예: JL8KP4EI"
+                placeholderTextColor={Colors.placeholder}
+                autoCapitalize="characters"
+                maxLength={8}
+                returnKeyType="done"
+                onSubmitEditing={handleInviteSubmit}
+              />
+              <TouchableOpacity
+                style={[styles.modalBtn, inviteLoading && { opacity: 0.6 }]}
+                onPress={handleInviteSubmit}
+                disabled={inviteLoading}
+                activeOpacity={0.85}
+              >
+                {inviteLoading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.modalBtnText}>연결하기</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalCancel} onPress={() => setShowInviteModal(false)}>
+                <Text style={styles.modalCancelText}>취소</Text>
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </SafeAreaView>
     );
   }
@@ -240,22 +346,20 @@ export default function ParentHome() {
         contentContainerStyle={[styles.scroll, { paddingBottom: PARENT_TAB_BAR_SPACE + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 자녀 프로필 카드 */}
         <ChildProfileCard child={child!} coach={coach} />
 
-        {/* 오늘의 수업 */}
         <SectionLabel title="오늘의 수업" />
         <TodayLessonCard lesson={todayLesson} />
 
-        {/* 주간 수업 일정 */}
         <SectionLabel title="이번 주 일정" />
         <WeekScheduleCard lessons={weekLessons} today={getTodayStr()} />
 
-        {/* 최근 레슨 리포트 */}
         <SectionLabel title="최근 레슨 리포트" />
-        <RecentReportCard report={recentReport} />
+        <RecentReportCard
+          report={recentReport}
+          onPress={() => router.push('/(parent)/growth')}
+        />
 
-        {/* 자녀 성장 기록 */}
         {strokeLevels.length > 0 && (
           <>
             <SectionLabel title="스트로크 성장 기록" />
@@ -263,7 +367,6 @@ export default function ParentHome() {
           </>
         )}
 
-        {/* 수강 현황 */}
         <SectionLabel title="수강 현황" />
         <EnrollmentCard child={child!} />
       </ScrollView>
@@ -298,7 +401,6 @@ function SectionLabel({ title }: { title: string }) {
 function ChildProfileCard({ child, coach }: { child: ChildInfo; coach: CoachInfo | null }) {
   return (
     <View style={[styles.card, styles.profileCard]}>
-      {/* 아바타 */}
       <View style={styles.profileLeft}>
         {child.photo_url ? (
           <Image source={{ uri: child.photo_url }} style={styles.avatar} />
@@ -307,13 +409,10 @@ function ChildProfileCard({ child, coach }: { child: ChildInfo; coach: CoachInfo
             <Ionicons name="person" size={28} color={TERRA} />
           </View>
         )}
-        {/* 레벨 뱃지 */}
         <View style={styles.levelBadge}>
           <Text style={styles.levelBadgeText}>{levelLabel(child.level)}</Text>
         </View>
       </View>
-
-      {/* 이름 + 코치 */}
       <View style={styles.profileRight}>
         <Text style={styles.childName}>{child.name}</Text>
         <View style={styles.coachRow}>
@@ -350,7 +449,14 @@ function TodayLessonCard({ lesson }: { lesson: LessonRow | null }) {
     );
   }
   return (
-    <View style={[styles.card, styles.todayCard]}>
+    <TouchableOpacity
+      style={[styles.card, styles.todayCard]}
+      activeOpacity={0.85}
+      onPress={() => Alert.alert(
+        lesson.title || '레슨',
+        `${formatTime(lesson.start_time)} – ${formatTime(lesson.end_time)}${lesson.location ? `\n${lesson.location}` : ''}`,
+      )}
+    >
       <View style={styles.todayBadge}>
         <Text style={styles.todayBadgeText}>TODAY</Text>
       </View>
@@ -367,7 +473,7 @@ function TodayLessonCard({ lesson }: { lesson: LessonRow | null }) {
           <Text style={styles.todayMetaText}>{lesson.location}</Text>
         </View>
       ) : null}
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -416,20 +522,21 @@ function WeekScheduleCard({ lessons, today }: { lessons: LessonRow[]; today: str
   );
 }
 
-function RecentReportCard({ report }: { report: LessonReport | null }) {
+function RecentReportCard({ report, onPress }: { report: LessonReport | null; onPress: () => void }) {
   if (!report) {
     return (
       <View style={[styles.card, styles.emptyInnerCard]}>
         <Ionicons name="document-text-outline" size={28} color={Colors.placeholder} />
-        <Text style={styles.emptyInnerText}>아직 레슨 리포트가 없어요</Text>
+        <Text style={styles.emptyInnerText}>아직 공유된 레슨 기록이 없어요</Text>
       </View>
     );
   }
   return (
-    <View style={styles.card}>
+    <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.reportHeader}>
         <Ionicons name="document-text-outline" size={16} color={TERRA} />
         <Text style={styles.reportDate}>{formatDate(report.lesson_date)} 리포트</Text>
+        <Ionicons name="chevron-forward" size={14} color={GRAY} style={{ marginLeft: 'auto' }} />
       </View>
       {report.summary ? (
         <Text style={styles.reportSummary} numberOfLines={3}>{report.summary}</Text>
@@ -450,7 +557,7 @@ function RecentReportCard({ report }: { report: LessonReport | null }) {
           ))}
         </View>
       )}
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -538,7 +645,6 @@ const styles = StyleSheet.create({
     ...Shadow.md,
   },
 
-  // child profile card
   profileCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   profileLeft: { alignItems: 'center', gap: 6 },
   avatar: { width: 68, height: 68, borderRadius: 34 },
@@ -562,7 +668,6 @@ const styles = StyleSheet.create({
   joinRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   joinText: { fontSize: 12, color: GRAY },
 
-  // today lesson card
   todayCard: { backgroundColor: '#FBF0EB', borderWidth: 1, borderColor: '#F0D5C8' },
   todayBadge: {
     alignSelf: 'flex-start', backgroundColor: TERRA,
@@ -573,11 +678,9 @@ const styles = StyleSheet.create({
   todayMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   todayMetaText: { fontSize: 14, color: '#7A4A35', fontWeight: '500' },
 
-  // empty inner
   emptyInnerCard: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 28 },
   emptyInnerText: { fontSize: 14, color: Colors.placeholder },
 
-  // week schedule
   weekRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12,
   },
@@ -598,7 +701,6 @@ const styles = StyleSheet.create({
   },
   todayDotText: { fontSize: 10, fontWeight: '700', color: '#fff' },
 
-  // report
   reportHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   reportDate: { fontSize: 13, fontWeight: '700', color: TERRA },
   reportSummary: { fontSize: 14, color: DARK, lineHeight: 20, marginBottom: 10 },
@@ -606,7 +708,6 @@ const styles = StyleSheet.create({
   reportSectionTitle: { fontSize: 12, fontWeight: '700', color: GRAY, marginBottom: 4 },
   reportItem: { fontSize: 13, color: DARK, lineHeight: 20 },
 
-  // growth
   strokeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   strokeLabel: { fontSize: 13, fontWeight: '600', color: DARK, width: 52 },
   strokeBarTrack: {
@@ -615,7 +716,6 @@ const styles = StyleSheet.create({
   strokeBarFill: { height: '100%', backgroundColor: TERRA, borderRadius: 4 },
   strokeValue: { fontSize: 12, fontWeight: '700', color: TERRA, width: 20, textAlign: 'right' },
 
-  // enrollment
   enrollRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   enrollStat: { flex: 1, alignItems: 'center' },
   enrollStatValue: { fontSize: 20, fontWeight: '800', color: DARK, marginBottom: 2 },
@@ -636,6 +736,36 @@ const styles = StyleSheet.create({
     width: 72, height: 72, borderRadius: 36,
     backgroundColor: LIGHT, alignItems: 'center', justifyContent: 'center', marginBottom: 16,
   },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: DARK, marginBottom: 8, textAlign: 'center' },
-  emptyDesc: { fontSize: 14, color: GRAY, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: DARK, marginBottom: 10, textAlign: 'center' },
+  emptyDesc: { fontSize: 14, color: GRAY, textAlign: 'center', lineHeight: 22, marginBottom: 28 },
+
+  inviteBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: TERRA, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 14,
+  },
+  inviteBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  modalBox: {
+    backgroundColor: CARD, borderRadius: 20, padding: 24,
+    width: '85%', ...Shadow.md,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: DARK, marginBottom: 6 },
+  modalDesc: { fontSize: 13, color: GRAY, marginBottom: 20 },
+  modalInput: {
+    borderWidth: 1.5, borderColor: BORDER, borderRadius: 12,
+    paddingHorizontal: 16, paddingVertical: 12,
+    fontSize: 20, fontWeight: '700', color: DARK, letterSpacing: 3,
+    textAlign: 'center', marginBottom: 16,
+  },
+  modalBtn: {
+    backgroundColor: TERRA, borderRadius: 12, paddingVertical: 14,
+    alignItems: 'center', marginBottom: 10,
+  },
+  modalBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  modalCancel: { alignItems: 'center', paddingVertical: 8 },
+  modalCancelText: { fontSize: 14, color: GRAY },
 });
